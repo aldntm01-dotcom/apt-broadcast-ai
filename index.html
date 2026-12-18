@@ -341,6 +341,44 @@
   select option{font-weight:600;color:var(--ink-2);background:#fff}
   .voice-status{font-size:11.5px;color:var(--muted);font-weight:700;margin-top:5px;display:block;min-height:16px}
   .voice-status.is-hi{color:var(--green-700)}
+  .voice-status.is-warn{color:#8a5b00}
+
+  /* ---------- AI 목소리 선택 ---------- */
+  .voice-pick-head{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+  .voice-pick-tag{
+    display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;
+    background:var(--mint);color:var(--green-700);font-size:10.5px;font-weight:800;
+  }
+  .voice-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:7px}
+  .voice-card{
+    display:flex;flex-direction:column;gap:1px;align-items:flex-start;justify-content:center;
+    min-width:0;min-height:48px;padding:8px 11px;
+    border:1.5px solid var(--line);border-radius:12px;background:#fbfdfc;
+    text-align:left;
+    transition:border-color .15s, background .15s, box-shadow .15s, transform .1s;
+  }
+  .voice-card:hover{border-color:#9fe0c4;background:var(--mint-2)}
+  .voice-card:active{transform:scale(.985)}
+  .voice-card.is-on{border-color:var(--green);background:var(--mint);box-shadow:0 0 0 3px rgba(0,196,115,.10)}
+  .voice-card .vc-name{
+    display:flex;align-items:center;gap:5px;max-width:100%;
+    font-size:13px;font-weight:800;color:var(--ink);letter-spacing:-.01em;white-space:nowrap;
+  }
+  .voice-card.is-on .vc-name{color:var(--green-700)}
+  .voice-card .vc-desc{
+    max-width:100%;font-size:11px;font-weight:600;color:var(--muted);line-height:1.35;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .voice-card.is-on .vc-desc{color:#4e7a68}
+  .voice-card .vc-badge{
+    flex:none;padding:1px 5px;border-radius:5px;background:var(--green);color:#fff;
+    font-size:9.5px;font-weight:800;letter-spacing:0;
+  }
+  .voice-card--wide{grid-column:1 / -1;flex-direction:row;align-items:center;justify-content:flex-start;gap:7px}
+  .voice-card--wide .vc-desc{white-space:normal}
+  @media (min-width:721px){
+    .voice-grid{grid-template-columns:repeat(3,1fr)}
+  }
 
   .audio-panel{
     margin-top:14px;padding:14px;border-radius:var(--radius-sm);
@@ -730,20 +768,29 @@
       <span class="txt"><b>방송 문구가 확정되었습니다.</b><span id="readyClip" class="clip"></span></span>
     </div>
 
-    <div class="voice-row">
+    <div class="voice-pick">
+      <div class="voice-pick-head">
+        <span class="field-label" id="voicePickLabel" style="margin:0">목소리</span>
+        <span class="voice-pick-tag">AI 6종 · 기기 음성</span>
+      </div>
+      <div class="voice-grid" id="aiVoiceGrid" role="radiogroup" aria-labelledby="voicePickLabel"></div>
+    </div>
+    <span id="voiceStatus" class="voice-status"></span>
+    <p id="aiVoiceHint" class="option-hint" hidden>AI 목소리는 무료 API 키로 <b>하루 10회</b>까지 만들 수 있어요. 한 번 만든 방송문은 다시 들을 때 사용량이 들지 않습니다.</p>
+
+    <div class="voice-row" id="deviceVoiceRow" hidden>
       <div>
-        <label class="field-label" for="voiceSelect">음성</label>
+        <label class="field-label" for="voiceSelect">기기 음성</label>
         <div class="select-wrap">
-          <select id="voiceSelect" aria-label="음성 선택">
+          <select id="voiceSelect" aria-label="기기 음성 선택">
             <option value="">음성을 불러오는 중…</option>
           </select>
         </div>
       </div>
       <button id="voiceRefreshBtn" class="btn btn-outline" type="button" title="음성 목록 새로 고침" aria-label="음성 목록 새로 고침" style="padding:12px 14px">↻</button>
     </div>
-    <span id="voiceStatus" class="voice-status"></span>
 
-    <p class="hint ios-hint">아이폰에서는 <b>[▶ 방송 시작]</b>을 누른 뒤에 소리가 납니다. 화면을 잠그거나 다른 앱으로 넘어가면 방송이 멈추니, 방송하는 동안은 화면을 켜 두세요.</p>
+    <p class="hint ios-hint">아이폰에서는 <b>[▶ 방송 시작]</b>을 누른 뒤에 소리가 납니다. AI 목소리는 인터넷으로 만듭니다. 화면을 잠그거나 다른 앱으로 넘어가면 방송이 멈추니, 방송하는 동안은 화면을 켜 두세요.</p>
 
     <div class="audio-panel">
       <div class="status-row">
@@ -798,7 +845,7 @@
           <span id="serverDetail" class="server-detail">확인 전</span>
         </div>
         <p class="option-hint">서버가 켜져 있으면 음성 목록에 <b>Supertonic 3 (AI 음성)</b>이 나타나고, 그 음성을 고르면 서버에서 만든 음성으로 방송합니다. 서버가 없으면 윈도우·맥·아이폰에 설치된 음성으로 읽습니다.</p>
-        <p class="option-hint ios-hint">아이폰에서는 이 서버를 쓸 수 없습니다. 컴퓨터에서 이 파일을 열었을 때만 연결됩니다. 아이폰에서는 위 [음성] 목록의 기본 음성(예: 유나)으로 방송하세요.</p>
+        <p class="option-hint ios-hint">아이폰에서는 이 서버를 쓸 수 없습니다. 컴퓨터에서 이 파일을 열었을 때만 연결됩니다. 아이폰에서는 위 [목소리]에서 AI 목소리를 고르거나 [기기 음성]의 기본 음성(예: 유나)으로 방송하세요.</p>
         <pre class="server-code">pip install supertonic-tts
 python -m supertonic.server --port 7788 --cors "*"</pre>
       </div>
@@ -814,7 +861,7 @@ python -m supertonic.server --port 7788 --cors "*"</pre>
       <div class="where">전기 · 시설관리 · 아파트 안내방송 도우미</div>
     </div>
   </div>
-  <p class="foot-note">이 파일 하나로 동작합니다. 인터넷이 연결되어 있으면 AI가 문구를 만들고, 음성은 이 기기·브라우저에 설치된 음성으로 읽습니다.</p>
+  <p class="foot-note">이 파일 하나로 동작합니다. 인터넷이 연결되어 있으면 AI가 문구를 만들고, 음성은 Gemini AI 목소리 6종이나 이 기기에 설치된 음성으로 읽습니다.</p>
 </footer>
 
 <!-- ================= API 키 설정 ================= -->
@@ -900,6 +947,7 @@ python -m supertonic.server --port 7788 --cors "*"</pre>
     recent: 'aptBroadcastAi.recent.v1',
     rate: 'aptBroadcastAi.rate.v1',
     voice: 'aptBroadcastAi.voice.v1',
+    aiVoice: 'aptBcast.voice',
     repeat: 'aptBroadcastAi.repeat.v1',
     superBase: 'aptBroadcastAi.supertonicBase.v1'
   };
@@ -911,6 +959,21 @@ python -m supertonic.server --port 7788 --cors "*"</pre>
      방송문 생성 체감 속도를 위해 flash-lite를 1순위로 두고, 안 되면 뒤 모델로 넘어간다. */
   var DEFAULT_MODEL = 'gemini-3.5-flash-lite';
   var MODEL_CHAIN = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'];
+
+  /* 2026-12-18: Gemini TTS(자연스러운 한국어 목소리). 실제 키로 6종 모두 HTTP 200 · audio/wav 응답 확인. */
+  var TTS_MODEL = 'gemini-3.8-flash-lite-tts';
+  var TTS_TIMEOUT_MS = 60000;
+  var VOICE_DEVICE = 'device';
+  var AI_VOICE_LIST = [
+    { id: 'Kore',   gender: '여성', desc: '차분한 아나운서', badge: '추천' },
+    { id: 'Zephyr', gender: '여성', desc: '밝고 친절한 톤', badge: '' },
+    { id: 'Leda',   gender: '여성', desc: '부드러운 톤', badge: '' },
+    { id: 'Charon', gender: '남성', desc: '신뢰감 있는 톤', badge: '' },
+    { id: 'Puck',   gender: '남성', desc: '또렷하고 경쾌한 톤', badge: '' },
+    { id: 'Orus',   gender: '남성', desc: '중후한 톤', badge: '' }
+  ];
+  /* iOS Safari 오디오 잠금을 풀 때 쓰는 0.08초 무음 WAV */
+  var SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRiQFAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';
 
   var TONE_GUIDE = {
     standard: '관리사무소 안내방송의 표준 말투. 차분하고 정확한 존댓말(합니다 체)로 씁니다.',
@@ -1550,7 +1613,7 @@ python -m supertonic.server --port 7788 --cors "*"</pre>
     'toneGroup', 'generateBtn', 'generateLabel', 'modKey', 'scriptArea', 'charCount', 'confirmBadge',
     'regenBtn', 'shorterBtn', 'politeBtn', 'confirmBtn', 'previewBtn', 'favBtn', 'copyBtn', 'staleHint',
     'savedPanel', 'savedSummary', 'favCount', 'favList', 'favEmpty', 'recentList', 'recentEmpty', 'clearRecentBtn',
-    'readyBanner', 'readyClip', 'voiceSelect', 'voiceRefreshBtn', 'voiceStatus', 'statusPill', 'statusText',
+    'readyBanner', 'readyClip', 'aiVoiceGrid', 'aiVoiceHint', 'deviceVoiceRow', 'voiceSelect', 'voiceRefreshBtn', 'voiceStatus', 'statusPill', 'statusText',
     'nowReading', 'playBtn', 'playLabel', 'pauseBtn', 'pauseLabel', 'stopBtn', 'rateSlider', 'rateValue',
     'repeatHint', 'serverPanel', 'baseInput', 'serverCheckBtn', 'serverDetail', 'serverSummary',
     'keyBtn', 'keyBtnText', 'alertBox', 'alertMsg', 'keySheet', 'keySheetClose', 'keyState', 'keyStateText',
@@ -1571,6 +1634,70 @@ python -m supertonic.server --port 7788 --cors "*"</pre>
   };
   var toastTimer = 0;
   var voicePollTimer = 0;
+
+  /* ---------- 목소리 선택 (AI 목소리 vs 기기 음성) ---------- */
+  function aiVoiceById(id) {
+    for (var i = 0; i < AI_VOICE_LIST.length; i++) {
+      if (AI_VOICE_LIST[i].id === id) return AI_VOICE_LIST[i];
+    }
+    return null;
+  }
+
+  function currentAiVoice() {
+    var v = trim(lsGet(LS.aiVoice));
+    if (v === VOICE_DEVICE || aiVoiceById(v)) return v;
+    return 'Kore';
+  }
+
+  function isAiVoice() {
+    return currentAiVoice() !== VOICE_DEVICE;
+  }
+
+  function renderVoiceCards() {
+    if (!el.aiVoiceGrid) return;
+    var cur = currentAiVoice();
+    el.aiVoiceGrid.innerHTML = '';
+
+    function addCard(value, name, desc, badge, wide) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'voice-card' + (value === cur ? ' is-on' : '') + (wide ? ' voice-card--wide' : '');
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', value === cur ? 'true' : 'false');
+      b.setAttribute('data-voice', value);
+      var n = document.createElement('span');
+      n.className = 'vc-name';
+      n.appendChild(document.createTextNode(name));
+      if (badge) {
+        var bd = document.createElement('span');
+        bd.className = 'vc-badge';
+        bd.textContent = badge;
+        n.appendChild(bd);
+      }
+      b.appendChild(n);
+      var d = document.createElement('span');
+      d.className = 'vc-desc';
+      d.textContent = desc;
+      b.appendChild(d);
+      el.aiVoiceGrid.appendChild(b);
+    }
+
+    for (var i = 0; i < AI_VOICE_LIST.length; i++) {
+      var v = AI_VOICE_LIST[i];
+      addCard(v.id, (v.gender === '여성' ? '♀ ' : '♂ ') + v.id, v.desc, v.badge, false);
+    }
+    addCard(VOICE_DEVICE, '🎙 기기 음성', '무료 · 오프라인 · 이 기기에 설치된 음성', '', true);
+  }
+
+  /* 목소리 선택에 따라 기기 음성 선택줄을 보이거나 숨긴다 */
+  function syncVoiceUI() {
+    var ai = isAiVoice();
+    if (el.deviceVoiceRow) el.deviceVoiceRow.hidden = ai;
+    if (el.aiVoiceHint) el.aiVoiceHint.hidden = !ai;
+    // 기기 음성용 설정(Supertonic 로컬 서버)은 AI 목소리에서는 쓰지 않는다
+    if (el.serverPanel) el.serverPanel.hidden = ai;
+    updateVoiceStatus();
+  }
 
   /* ---------- 작은 도우미 ---------- */
   function toast(msg) {
@@ -1647,6 +1774,8 @@ python -m supertonic.server --port 7788 --cors "*"</pre>
       el.keyStateText.textContent = '아직 API 키가 없습니다. 아래에 붙여넣고 [저장]을 눌러 주세요.';
       el.keyDeleteBtn.hidden = true;
     }
+    // AI 목소리 안내문도 키 상태에 따라 바뀐다
+    try { syncVoiceUI(); } catch (e) { /* 무시 */ }
   }
 
   function openKeySheet(message) {
@@ -2096,6 +2225,17 @@ python -m supertonic.server --port 7788 --cors "*"</pre>
   }
 
   function updateVoiceStatus() {
+    if (isAiVoice()) {
+      var ai = aiVoiceById(currentAiVoice()) || AI_VOICE_LIST[0];
+      if (!getKey()) {
+        el.voiceStatus.textContent = 'AI 목소리를 쓰려면 🔑 API 키가 필요합니다. 지금은 기기 음성으로 읽습니다.';
+        el.voiceStatus.className = 'voice-status is-warn';
+        return;
+      }
+      el.voiceStatus.textContent = ai.id + ' · ' + ai.gender + ' ' + ai.desc + ' — AI 목소리 (처음 준비에 2~4초)';
+      el.voiceStatus.className = 'voice-status is-hi';
+      return;
+    }
     var value = selectedVoiceValue();
     if (!value) {
       el.voiceStatus.textContent = '음성을 고르면 방송을 시작할 수 있습니다.';
@@ -2171,7 +2311,14 @@ python -m supertonic.server --port 7788 --cors "*"</pre>
     inflight: {},
     superWarned: false,
     errors: 0,
-    pausedLabel: false
+    pausedLabel: false,
+    aiUrls: {},
+    aiInflight: {},
+    aiOrder: [],
+    aiSizes: {},
+    aiBytes: 0,
+    aiWarned: false,
+    aiFailed: false
   };
 
   function setStatus(kind, text) {
@@ -2221,6 +2368,142 @@ python -m supertonic.server --port 7788 --cors "*"</pre>
     speech.inflight = {};
   }
 
+  /* ---------- AI 목소리 (Gemini TTS) ---------- */
+  var sharedAudio = null;
+
+  /* 한 개의 오디오 요소를 계속 쓴다. 아이폰은 이 요소를 클릭 안에서 한 번 재생해 두면
+     fetch가 끝난 뒤에도 재생이 막히지 않는다. */
+  function getSharedAudio() {
+    if (sharedAudio) return sharedAudio;
+    sharedAudio = new Audio();
+    sharedAudio.preload = 'auto';
+    try { sharedAudio.setAttribute('playsinline', 'playsinline'); } catch (e) { /* 무시 */ }
+    return sharedAudio;
+  }
+
+  /* 아이폰 사파리 오디오 잠금 풀기: 클릭 핸들러 안에서 먼저 무음을 재생해 둔다 */
+  function unlockAudio() {
+    var a = getSharedAudio();
+    try {
+      a.src = SILENT_WAV_DATA_URI;
+      var pr = a.play();
+      if (pr && typeof pr.catch === 'function') pr.catch(function () { /* 무시 */ });
+    } catch (e) { /* 무시 */ }
+  }
+
+  function ttsKey(voice, text) { return voice + '\u0001' + text; }
+
+  function b64ToBytes(b64) {
+    var bin = window.atob(String(b64 || '').replace(/\s+/g, ''));
+    var len = bin.length;
+    var out = new Uint8Array(len);
+    for (var i = 0; i < len; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  /* audio/L16 같은 헤더 없는 PCM 응답을 WAV로 감싸기 */
+  function wrapPcmAsWav(bytes, rate) {
+    var r = rate || 24000;
+    var dataLen = bytes.length;
+    var buf = new Uint8Array(44 + dataLen);
+    var dv = new DataView(buf.buffer);
+    function put(off, s) { for (var i = 0; i < s.length; i++) buf[off + i] = s.charCodeAt(i); }
+    put(0, 'RIFF');
+    dv.setUint32(4, 36 + dataLen, true);
+    put(8, 'WAVE');
+    put(12, 'fmt ');
+    dv.setUint32(16, 16, true);
+    dv.setUint16(20, 1, true);
+    dv.setUint16(22, 1, true);
+    dv.setUint32(24, r, true);
+    dv.setUint32(28, r * 2, true);
+    dv.setUint16(32, 2, true);
+    dv.setUint16(34, 16, true);
+    put(36, 'data');
+    dv.setUint32(40, dataLen, true);
+    buf.set(bytes, 44);
+    return buf;
+  }
+
+  function audioBlobFrom(json) {    var cands = json && json.candidates;
+    var parts = cands && cands[0] && cands[0].content && cands[0].content.parts;
+    if (Object.prototype.toString.call(parts) !== '[object Array]') return null;
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i];
+      if (!p || !p.inlineData || !p.inlineData.data) continue;
+      var mime = String(p.inlineData.mimeType || 'audio/wav');
+      var bytes = b64ToBytes(p.inlineData.data);
+      if (!bytes.length) continue;
+      if (/wav/i.test(mime) || (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[8] === 0x57)) {
+        return new Blob([bytes], { type: 'audio/wav' });
+      }
+      var m = mime.match(/rate=(\d+)/i);
+      return new Blob([wrapPcmAsWav(bytes, m ? Number(m[1]) : 24000)], { type: 'audio/wav' });
+    }
+    return null;
+  }
+
+  /* 문장별 재생기에서 쓰던 문장 나누기는 기기 음성·로컬 서버에서 그대로 쓴다 */
+  AB.wrapPcmAsWav = wrapPcmAsWav;
+  AB.audioBlobFrom = audioBlobFrom;
+
+  function ttsBody(text, voice) {
+    return {
+      contents: [{ parts: [{ text: text }] }],
+      generationConfig: {
+        responseModalities: ['AUDIO'],
+        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } }
+      }
+    };
+  }
+
+  /* 문장별 음성을 만들어 Blob URL로 돌려준다. 같은 (목소리 + 문장)은 다시 부르지 않는다. */
+  function ensureAiAudio(voice, text) {
+    var key = ttsKey(voice, text);
+    if (speech.aiUrls[key]) return Promise.resolve(speech.aiUrls[key]);
+    if (speech.aiInflight[key]) return speech.aiInflight[key];
+    var key0 = getKey();
+    if (!key0) return Promise.reject(makeErr('nokey'));
+    var url = API_ROOT + '/models/' + encodeURIComponent(TTS_MODEL) + ':generateContent';
+    var p = withTimeout(fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key0 },
+      body: JSON.stringify(ttsBody(text, voice))
+    }), TTS_TIMEOUT_MS).then(readResponse).then(function (res) {
+      if (!res.ok) throw httpToErr(res, TTS_MODEL);
+      var blob = audioBlobFrom(res.json);
+      if (!blob || !blob.size) throw makeErr('empty', { model: TTS_MODEL });
+      var u = URL.createObjectURL(blob);
+      delete speech.aiInflight[key];
+      speech.aiUrls[key] = u;
+      speech.aiSizes[key] = blob.size;
+      speech.aiBytes += blob.size;
+      speech.aiOrder.push(key);
+      trimAiCache();
+      return u;
+    }, function (err) {
+      delete speech.aiInflight[key];
+      if (err && err.kind === 'timeout') throw err;
+      throw makeErr('network');
+    });
+    speech.aiInflight[key] = p;
+    return p;
+  }
+
+  /* 메모리 캐시가 아이폰을 무겁게 하지 않도록 최근 12방송·30MB까지만 남긴다 */
+  function trimAiCache() {
+    while (speech.aiOrder.length > 12 || speech.aiBytes > 30 * 1024 * 1024) {
+      var old = speech.aiOrder.shift();
+      if (!old) break;
+      speech.aiBytes -= (speech.aiSizes[old] || 0);
+      delete speech.aiSizes[old];
+      var u = speech.aiUrls[old];
+      if (!u) continue;
+      try { URL.revokeObjectURL(u); } catch (e) { /* 무시 */ }
+      delete speech.aiUrls[old];
+    }
+  }
+
   function stopReading(silent) {
     speech.session++;
     speech.state = 'idle';
@@ -2255,11 +2538,90 @@ python -m supertonic.server --port 7788 --cors "*"</pre>
 
   function readNext(session) {
     if (session !== speech.session) return;
+    if (isAiVoice() && !speech.aiFailed) {
+      if (!getKey()) {
+        if (!speech.aiWarned) {
+          speech.aiWarned = true;
+          toast('AI 목소리를 쓰려면 API 키가 필요합니다. 기기 음성으로 읽습니다.');
+        }
+        speech.aiFailed = true;
+      } else {
+        startAiReading(session);
+        return;
+      }
+    }
     if (speech.index >= speech.sentences.length) { finishReading(session); return; }
     var i = speech.index;
     setNowReading(speech.sentences[i], i, speech.sentences.length);
     if (selectedSuperVoice()) readSupertonic(session, i);
     else speakOne(session, i);
+  }
+
+  function aiTtsFailMessage(err) {
+    var msg = String((err && err.message) || '');
+    if (err && err.kind === 'quota') {
+      if (/per day|daily/i.test(msg)) return 'AI 목소리 무료 사용량(하루 10회)을 다 썼어요. 기기 음성으로 읽습니다.';
+      return 'AI 목소리를 지금은 만들 수 없어 기기 음성으로 읽습니다. 1분 뒤에 다시 해 보세요.';
+    }
+    if (err && err.kind === 'auth') return 'API 키가 맞지 않아 기기 음성으로 읽습니다.';
+    if (err && err.kind === 'timeout') return 'AI 목소리가 늦게 와서 기기 음성으로 읽습니다.';
+    return 'AI 목소리를 만들지 못해 기기 음성으로 읽습니다.';
+  }
+
+  /* 방송문 전체를 한 번에 만들어 한 파일로 재생한다.
+     무료 API 키는 TTS 요청이 하루 10회·분당 3회로 매우 적어서,
+     문장마다 부르면 방송 한 번에 사용량을 다 써 버리기 때문이다. */
+  function startAiReading(session) {
+    var text = currentScript();
+    var voice = currentAiVoice();
+    var key = ttsKey(voice, text);
+    if (!speech.aiUrls[key]) setStatus('loading', 'AI 목소리 만드는 중…');
+    ensureAiAudio(voice, text).then(function (url) {
+      if (session !== speech.session) return;
+      playAiAudio(session, url);
+    }, function (err) {
+      if (session !== speech.session) return;
+      if (!speech.aiWarned) {
+        speech.aiWarned = true;
+        toast(aiTtsFailMessage(err));
+      }
+      speech.aiFailed = true;
+      speech.index = 0;
+      readNext(session);
+    });
+  }
+
+  function playAiAudio(session, url) {
+    var a = getSharedAudio();
+    speech.audio = a;
+    a.onended = function () {
+      if (session !== speech.session) return;
+      if (speech.state === 'paused') return;
+      finishReading(session);
+    };
+    a.onerror = function () {
+      if (session !== speech.session) return;
+      speech.state = 'idle';
+      setButtons(false);
+      setStatus('error', '재생 오류');
+      toast('음성을 재생하지 못했습니다. [▶]를 다시 눌러 주세요.');
+    };
+    try { a.src = url; } catch (e) { /* 무시 */ }
+    try { a.playbackRate = clamp(state.rate, 0.5, 2); } catch (e2) { /* 무시 */ }
+    setNowReading('');
+    setStatus('playing', '방송 중');
+    if (speech.state === 'paused') return; // 준비되는 사이에 일시정지를 눌렀으면 멈춰 둔다
+    var pr = a.play();
+    if (pr && typeof pr.catch === 'function') {
+      pr.catch(function () {
+        if (session !== speech.session) return;
+        // 아이폰이 재생을 막은 경우: 음성은 이미 준비됐으니 한 번 더 누르면 바로 재생된다
+        speech.state = 'idle';
+        setButtons(false);
+        setStatus('idle', '음성 준비 완료 · 다시 눌러 재생');
+        toast('음성이 준비됐어요! 한 번 더 눌러 재생하세요');
+      });
+    }
   }
 
   function speakOne(session, i) {
@@ -2405,6 +2767,9 @@ python -m supertonic.server --port 7788 --cors "*"</pre>
     }
     stopReading(true);
     speech.superWarned = false;
+    speech.aiWarned = false;
+    speech.aiFailed = false;
+    if (isAiVoice()) unlockAudio();
     speech.sentences = AB.splitSentences(text, 90);
     if (!speech.sentences.length) {
       toast('읽을 문구가 없습니다.');
@@ -2533,6 +2898,10 @@ python -m supertonic.server --port 7788 --cors "*"</pre>
     el.repeatHint.textContent = state.repeat ? '방송이 끝나면 1.4초 쉬고 다시 읽습니다.' : '한 번 읽고 자동으로 멈춥니다.';
     var base = trim(lsGet(LS.superBase)) || DEFAULT_SUPER;
     el.baseInput.value = base;
+
+    if (!trim(lsGet(LS.aiVoice))) lsSet(LS.aiVoice, currentAiVoice());
+    renderVoiceCards();
+    syncVoiceUI();
 
     var model = trim(lsGet(LS.model)) || 'auto';
     state.model = model;
@@ -2665,6 +3034,22 @@ python -m supertonic.server --port 7788 --cors "*"</pre>
       updateVoiceStatus();
     });
     el.voiceRefreshBtn.addEventListener('click', refreshVoices);
+
+    if (el.aiVoiceGrid) {
+      el.aiVoiceGrid.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('.voice-card') : null;
+        if (!btn) return;
+        var v = btn.getAttribute('data-voice') || '';
+        if (!v) return;
+        lsSet(LS.aiVoice, v);
+        renderVoiceCards();
+        syncVoiceUI();
+        if (speech.state !== 'idle') {
+          stopReading(true);
+          toast('목소리를 바꿨습니다. [▶ 방송 시작]을 눌러 주세요.');
+        }
+      });
+    }
 
     el.serverCheckBtn.addEventListener('click', function () { checkServer(false); });
     el.baseInput.addEventListener('change', function () {
