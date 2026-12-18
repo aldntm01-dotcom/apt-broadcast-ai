@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="아파트 관리사무소 안내방송 AI — 주제만 적으면 AI가 방송 문구를 만들고, 온라인 고음질 음성으로 바로 읽어 줍니다.">
+<meta name="description" content="아파트보이스 — 주제만 적으면 AI가 관리사무소 방송 문구를 만들고, AI 목소리 6종으로 바로 읽어 줍니다.">
 <meta name="color-scheme" content="light">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#f4f7f5">
-<title>아파트 안내방송 AI</title>
+<title>아파트보이스</title>
 <!-- 아이폰 Safari [홈 화면에 추가] 로 열었을 때 앱처럼 보이게 하는 설정 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="안내방송 AI">
+<meta name="apple-mobile-web-app-title" content="아파트보이스">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -76,17 +76,28 @@
     max-width:900px;margin:0 auto;padding:12px 16px;
     display:flex;align-items:center;justify-content:space-between;gap:12px;
   }
-  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .brand{display:flex;align-items:center;gap:13px;min-width:0}
   .brand-mark{
-    width:44px;height:44px;border-radius:15px;flex:none;
-    background:linear-gradient(135deg,#05d88a,#00b268);
+    width:46px;height:46px;border-radius:16px;flex:none;
+    background:linear-gradient(150deg,#12e394 0%,#00c473 52%,#00995c 100%);
     color:#fff;display:flex;align-items:center;justify-content:center;
-    box-shadow:0 6px 14px rgba(0,196,115,.28);
+    box-shadow:0 10px 22px rgba(0,178,104,.26), inset 0 1px 0 rgba(255,255,255,.45);
   }
-  .brand-mark svg{width:24px;height:24px;display:block}
+  .brand-mark svg{width:25px;height:25px;display:block}
   .brand-text{min-width:0}
-  .brand-text h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.02em;line-height:1.25;white-space:nowrap}
-  .brand-text p{margin:2px 0 0;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand-text h1{
+    margin:0;font-size:22px;font-weight:900;letter-spacing:-.04em;line-height:1.16;
+    color:var(--ink);white-space:nowrap;
+  }
+  .brand-text h1 .brand-accent{
+    background:linear-gradient(120deg,#00b268 0%,#05d88a 58%,#0ade8c 100%);
+    -webkit-background-clip:text;background-clip:text;
+    -webkit-text-fill-color:transparent;color:#00b268;
+  }
+  .brand-text p{
+    margin:3px 0 0;font-size:11.5px;font-weight:700;letter-spacing:.015em;
+    color:#7c8e86;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
   .header-actions{display:flex;align-items:center;gap:8px;flex:none}
   .online-badge{
     display:inline-flex;align-items:center;gap:6px;flex:none;
@@ -546,10 +557,10 @@
   /* ---------- 반응형 ---------- */
   @media (max-width:720px){
     .header-inner{padding:10px 12px;gap:8px}
-    .brand-mark{width:38px;height:38px;border-radius:13px}
-    .brand-mark svg{width:21px;height:21px}
-    .brand-text h1{font-size:16.5px}
-    .brand-text p{display:none}
+    .brand-mark{width:40px;height:40px;border-radius:14px}
+    .brand-mark svg{width:22px;height:22px}
+    .brand-text h1{font-size:19px;letter-spacing:-.035em}
+    .brand-text p{display:block;font-size:10.5px;margin-top:1px}
     .online-badge{display:none}
     .app{padding:14px 12px 32px;gap:12px}
     .card{padding:14px;border-radius:17px}
@@ -624,15 +635,15 @@
         </svg>
       </div>
       <div class="brand-text">
-        <h1>아파트 안내방송 AI</h1>
-        <p>주제만 적으면 방송 문구를 만들고, 바로 읽어 드립니다</p>
+        <h1>아파트<span class="brand-accent">보이스</span></h1>
+        <p>스마트 아파트 AI 안내방송</p>
       </div>
     </div>
     <div class="header-actions">
-      <span class="online-badge"><span class="dot"></span>온라인 AI · 음성 출력</span>
+      <span class="online-badge"><span class="dot"></span>AI 음성 6종</span>
       <button id="keyBtn" class="key-btn key-btn--need" type="button" aria-haspopup="dialog" aria-controls="keySheet">
         <span class="key-icon" aria-hidden="true">🔑</span>
-        <span id="keyBtnText">API 키 필요</span>
+        <span id="keyBtnText">미인증</span>
       </button>
     </div>
   </div>
@@ -876,7 +887,7 @@ python -m supertonic.server --port 7788 --cors "*"</pre>
     </div>
 
     <div id="keyState" class="key-state key-state--need">
-      <span aria-hidden="true">🔑</span><span id="keyStateText">아직 API 키가 없습니다.</span>
+      <span aria-hidden="true">🔑</span><span id="keyStateText">미인증</span>
     </div>
 
     <label class="field-label" for="keyInput">API 키</label>
@@ -930,7 +941,7 @@ python -m supertonic.server --port 7788 --cors "*"</pre>
   'use strict';
 
   /* =====================================================================
-     아파트 안내방송 AI — 단독 HTML (외부 파일 없음)
+     아파트보이스 — 단독 HTML (외부 파일 없음)
      구성: 저장소 · 프롬프트 · Gemini 통신 · 음성 출력 · 화면 연결
      ===================================================================== */
 
@@ -1763,15 +1774,15 @@ python -m supertonic.server --port 7788 --cors "*"</pre>
     var key = getKey();
     if (key) {
       el.keyBtn.className = 'key-btn key-btn--ok';
-      el.keyBtnText.textContent = 'API 키 등록됨';
+      el.keyBtnText.textContent = '인증됨';
       el.keyState.className = 'key-state key-state--ok';
-      el.keyStateText.textContent = 'API 키가 등록되어 있습니다. (' + maskedKey(key) + ')';
+      el.keyStateText.textContent = '인증됨 (' + maskedKey(key) + ')';
       el.keyDeleteBtn.hidden = false;
     } else {
       el.keyBtn.className = 'key-btn key-btn--need';
-      el.keyBtnText.textContent = 'API 키 필요';
+      el.keyBtnText.textContent = '미인증';
       el.keyState.className = 'key-state key-state--need';
-      el.keyStateText.textContent = '아직 API 키가 없습니다. 아래에 붙여넣고 [저장]을 눌러 주세요.';
+      el.keyStateText.textContent = '미인증 — 아래에 API 키를 붙여넣고 [저장]을 눌러 주세요.';
       el.keyDeleteBtn.hidden = true;
     }
     // AI 목소리 안내문도 키 상태에 따라 바뀐다
