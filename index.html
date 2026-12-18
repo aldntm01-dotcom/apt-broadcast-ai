@@ -2425,7 +2425,8 @@ python -m supertonic.server --port 7788 --cors "*"</pre>
     return buf;
   }
 
-  function audioBlobFrom(json) {    var cands = json && json.candidates;
+  function audioBlobFrom(json) {
+    var cands = json && json.candidates;
     var parts = cands && cands[0] && cands[0].content && cands[0].content.parts;
     if (Object.prototype.toString.call(parts) !== '[object Array]') return null;
     for (var i = 0; i < parts.length; i++) {
@@ -2457,7 +2458,7 @@ python -m supertonic.server --port 7788 --cors "*"</pre>
     };
   }
 
-  /* 문장별 음성을 만들어 Blob URL로 돌려준다. 같은 (목소리 + 문장)은 다시 부르지 않는다. */
+  /* 방송문 전체의 음성을 만들어 Blob URL로 돌려준다. 같은 (목소리 + 방송문)은 다시 부르지 않는다. */
   function ensureAiAudio(voice, text) {
     var key = ttsKey(voice, text);
     if (speech.aiUrls[key]) return Promise.resolve(speech.aiUrls[key]);
