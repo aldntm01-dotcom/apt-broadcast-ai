@@ -68,13 +68,15 @@
   .key-btn--ok svg,.key-btn.is-auth svg{color:var(--teal)}
 
   /* ---------- tabs (3단 탭 바) ---------- */
-  .tabs-wrap{position:sticky;top:calc(56px + env(safe-area-inset-top));z-index:25;padding:8px 12px 6px;background:linear-gradient(180deg,rgba(236,247,255,.98) 0%,rgba(236,247,255,.94) 76%,rgba(236,247,255,0) 100%);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:17px;background:rgba(255,255,255,.93);border:1px solid rgba(255,255,255,.95);box-shadow:0 8px 22px rgba(23,96,128,.10);-webkit-backdrop-filter:blur(16px) saturate(1.45);backdrop-filter:blur(16px) saturate(1.45)}
-  .tab{position:relative;display:flex;align-items:center;justify-content:center;gap:5px;height:42px;min-width:0;padding:0 4px;border:0;border-radius:13px;background:transparent;font-size:12.5px;font-weight:700;color:var(--sub);letter-spacing:-.02em;white-space:nowrap;transition:.15s}
-  .tab .n{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:rgba(2,132,199,.10);color:var(--sub);font-size:10px;font-weight:800;line-height:1}
+  .tabs-wrap{position:sticky;top:calc(56px + env(safe-area-inset-top));z-index:25;padding:10px 12px 8px;background:linear-gradient(180deg,rgba(236,247,255,.98) 0%,rgba(236,247,255,.94) 76%,rgba(236,247,255,0) 100%);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  /* 3단 탭 바: 크고 또렷한 알약형 메뉴 버튼으로 한눈에 부각 */
+  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:5px;border-radius:20px;background:rgba(255,255,255,.96);border:1.5px solid rgba(2,132,199,.20);box-shadow:0 10px 26px rgba(23,96,128,.14),0 1px 0 rgba(255,255,255,.95) inset;-webkit-backdrop-filter:blur(16px) saturate(1.45);backdrop-filter:blur(16px) saturate(1.45)}
+  .tab{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;height:50px;min-width:0;padding:0 8px;border:1.5px solid rgba(2,132,199,.22);border-radius:15px;background:linear-gradient(180deg,#FFFFFF 0%,#E8F4FC 100%);font-size:15px;font-weight:800;color:#1E293B;letter-spacing:-.03em;white-space:nowrap;box-shadow:0 1px 0 rgba(255,255,255,.95) inset,0 2px 5px rgba(23,96,128,.08);transition:.15s}
+  .tab .n{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--grad);color:#fff;font-size:13px;font-weight:900;line-height:1;box-shadow:0 2px 5px rgba(2,132,199,.30)}
   .tab:active{transform:scale(.98)}
-  .tab.is-on{background:var(--grad);color:#fff;font-weight:800;box-shadow:0 6px 14px rgba(2,132,199,.28)}
-  .tab.is-on .n{background:rgba(255,255,255,.26);color:#fff}
+  .tab:hover:not(.is-on){border-color:rgba(2,132,199,.42);background:linear-gradient(180deg,#FFFFFF 0%,#DFF0FB 100%)}
+  .tab.is-on{background:var(--grad);color:#fff;border-color:transparent;box-shadow:0 8px 18px rgba(2,132,199,.36),0 1px 0 rgba(255,255,255,.30) inset}
+  .tab.is-on .n{background:#fff;color:#0369A1;box-shadow:0 2px 5px rgba(11,42,60,.18)}
 
   /* ---------- layout ---------- */
   .main{position:relative;display:flex;flex-direction:column;gap:11px;padding:8px 14px calc(28px + env(safe-area-inset-bottom))}
@@ -348,8 +350,8 @@
     .brand h1{font-size:24px}
     .key-btn{height:44px;padding:0 14px;font-size:12.5px}
     .key-btn svg{width:14px;height:14px}
-    .tabs-wrap{padding:8px 12px 4px}
-    .tab{height:44px;font-size:13px}
+    .tabs-wrap{padding:10px 12px 8px}
+    .tab{height:52px;font-size:15px}
     .main{padding:6px 12px calc(24px + env(safe-area-inset-bottom));gap:11px}
     .panel{gap:11px}
     .card{padding:12px 14px 14px;border-radius:20px}
@@ -407,6 +409,11 @@
   @media (max-width:359px){
     .confirm .btn-outline{padding:0 7px}
     .btn-confirm{font-size:13px}
+    /* 320px 폭에서도 3개 탭이 한 줄에 겹침·줄바꿈 없이 균등하게 */
+    .tabs-wrap{padding:10px 8px 8px}
+    .tabs{gap:4px;padding:4px;border-radius:18px}
+    .tab{height:50px;gap:4px;padding:0 3px;font-size:14.5px;letter-spacing:-.045em;border-radius:13px}
+    .tab .n{width:20px;height:20px;font-size:12px}
   }
 
   /* ---------- 데스크톱 ≥900px: 3단 탭을 한 화면에 넓게 펼쳐 보여 준다 ---------- */
@@ -422,8 +429,8 @@
     .brand p{font-size:11.5px}
     .key-btn{height:38px;padding:0 14px;font-size:13px}
     .tabs-wrap{top:calc(60px + env(safe-area-inset-top));padding:12px 24px 4px}
-    .tabs{max-width:520px;margin:0 auto}
-    .tab{height:40px;font-size:13px}
+    .tabs{max-width:560px;margin:0 auto}
+    .tab{height:50px;font-size:15px}
     .main{display:grid;grid-template-columns:1.1fr 1fr .85fr;gap:16px;align-items:start;padding:12px 24px 20px}
     .main > .alert{grid-column:1 / -1}
     .panel[hidden]{display:flex !important}
