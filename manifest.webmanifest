@@ -1,7 +1,7 @@
 {
   "name": "아파트보이스",
   "short_name": "아파트보이스",
-  "description": "주제만 적으면 관리사무소 안내방송 문구를 만들고, AI 목소리 6종으로 바로 읽어 줍니다.",
+  "description": "주제만 적으면 관리사무소 안내방송 문구를 만들고, Supertonic 무제한 음성으로 바로 읽어 줍니다.",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "./index.html",
