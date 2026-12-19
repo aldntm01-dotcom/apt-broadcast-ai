@@ -160,6 +160,23 @@
   .btn-speak.is-speaking{background:var(--grad-stop);box-shadow:0 12px 24px rgba(214,73,79,.30),inset 0 1px 0 rgba(255,255,255,.26)}
   .btn-speak.is-speaking .ico-play{display:none}
   .btn-speak.is-speaking .ico-stop{display:block}
+  .btn-speak.is-loading .ico-play{display:none}
+  .btn-speak.is-loading .ico-stop{display:block}
+  .btn-speak.is-loading{cursor:progress}
+
+  /* ---------- AI 성우 목소리 ---------- */
+  .voice-box{margin:0 0 9px;padding:9px 10px;border-radius:14px;background:rgba(255,255,255,.55);border:1px solid var(--line-soft)}
+  .voice-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+  .voice-label{font-size:10.5px;font-weight:800;color:var(--muted);letter-spacing:.03em}
+  .voice-status{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;color:var(--sub);white-space:nowrap;letter-spacing:-.01em}
+  .voice-status::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--muted);flex:none}
+  .voice-box.is-ai .voice-status{color:#0B6B62}
+  .voice-box.is-ai .voice-status::before{background:var(--teal);box-shadow:0 0 0 3px rgba(13,148,136,.14)}
+  .voice-box.voice-box--off .voice-chips{opacity:.62}
+  .voice-chips{display:flex;gap:4px}
+  .vchip{flex:1;min-width:0;display:inline-flex;align-items:center;justify-content:center;height:29px;padding:0 4px;border:1px solid rgba(255,255,255,.95);border-radius:999px;background:rgba(255,255,255,.78);box-shadow:0 2px 6px rgba(23,96,128,.07);font-size:11.5px;font-weight:700;color:var(--ink-2);letter-spacing:-.03em;white-space:nowrap;transition:.15s}
+  .vchip:active{transform:scale(.96)}
+  .vchip.is-on{background:var(--grad);border-color:transparent;color:#fff;font-weight:800;box-shadow:0 6px 14px rgba(2,132,199,.26)}
 
   .sub-actions{display:flex;gap:8px;margin-top:8px}
   .btn-tonal{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;height:44px;padding:0 8px;border:1px solid rgba(255,255,255,.95);border-radius:14px;background:rgba(255,255,255,.70);box-shadow:0 2px 8px rgba(23,96,128,.07);font-size:13px;font-weight:700;color:var(--ink-2);letter-spacing:-.02em;white-space:nowrap;transition:.15s}
@@ -208,6 +225,15 @@
   .key-field input:focus{border-color:rgba(2,132,199,.55);background:#fff;box-shadow:0 0 0 4px rgba(2,132,199,.14)}
   .key-field .peek{position:absolute;right:5px;top:50%;transform:translateY(-50%);height:36px;border:none;background:rgba(2,132,199,.09);border-radius:10px;padding:0 10px;font-size:11.5px;font-weight:800;color:var(--ink-2)}
   .key-note{margin:8px 2px 0;font-size:11px;font-weight:600;color:var(--sub);line-height:1.55}
+  .tc-sec{margin-top:14px;padding-top:12px;border-top:1px solid var(--line-soft)}
+  .tc-sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .tc-sec-head h3{margin:0;font-size:13.5px;font-weight:800;letter-spacing:-.025em;color:var(--ink)}
+  .tc-opt{font-size:10px;font-weight:700;color:var(--muted);margin-left:2px}
+  .tc-badge{flex:none;display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;background:rgba(2,132,199,.08);color:var(--sub);font-size:10.5px;font-weight:800;white-space:nowrap}
+  .tc-badge--on{background:rgba(13,148,136,.14);color:#0B6B62}
+  .tc-desc{margin:5px 2px 8px;font-size:11.5px;font-weight:600;color:var(--sub);line-height:1.5}
+  .tc-note{margin:8px 2px 0;font-size:11px;font-weight:600;color:var(--sub);line-height:1.55}
+  .tc-guide{margin-top:10px;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.6);border:1px solid var(--line-soft);font-size:11px;color:var(--ink-2);line-height:1.65}
   .sheet-actions{display:flex;gap:6px;margin-top:10px}
   .sheet-actions .btn-primary{height:46px;padding:0 10px;flex:1.4;font-size:13.5px;border-radius:14px}
   .btn-outline{flex:.9;display:inline-flex;align-items:center;justify-content:center;height:46px;padding:0 10px;border:1px solid rgba(2,132,199,.2);border-radius:14px;background:rgba(255,255,255,.72);font-size:13px;font-weight:700;color:#0A5A78;white-space:nowrap;transition:.15s}
@@ -356,6 +382,19 @@
         <span class="edit-tip">마음에 안 들면 고쳐도 돼요</span>
         <span id="charCount" class="char-count">0자 / 300자</span>
       </div>
+      <div class="voice-box voice-box--off" id="voiceBox">
+        <div class="voice-head">
+          <span class="voice-label">목소리</span>
+          <span id="voiceStatus" class="voice-status">기기 음성</span>
+        </div>
+        <div id="voiceChips" class="voice-chips" role="group" aria-label="AI 성우 목소리">
+          <button class="vchip is-on" type="button" data-voice="auto" aria-pressed="true">자동</button>
+          <button class="vchip" type="button" data-voice="brightF" aria-pressed="false">여·밝음</button>
+          <button class="vchip" type="button" data-voice="brightM" aria-pressed="false">남·밝음</button>
+          <button class="vchip" type="button" data-voice="calmF" aria-pressed="false">여·차분</button>
+          <button class="vchip" type="button" data-voice="deepM" aria-pressed="false">남·진중</button>
+        </div>
+      </div>
       <button id="speakBtn" class="btn-primary btn-speak" type="button" aria-pressed="false">
         <svg class="ico-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.6l4.6 3.8V5.7L7.6 9.5z"/><path d="M15.6 9.2a4 4 0 0 1 0 5.6"/><path d="M18.2 6.8a7.4 7.4 0 0 1 0 10.4"/></svg>
         <svg class="ico-stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.6"/></svg>
@@ -394,8 +433,8 @@
     <div class="grab" aria-hidden="true"></div>
     <div class="sheet-head">
       <div>
-        <h2 id="keySheetTitle">Gemini API 키 설정</h2>
-        <p>문장을 지어 주는 구글 AI(Gemini)를 부르는 열쇠예요. 한 번만 넣어 두면 계속 써요.</p>
+        <h2 id="keySheetTitle">API 키 설정</h2>
+        <p>문장을 지어 주는 구글 AI(Gemini)와 말해 주는 AI 성우(타입캐스트)의 열쇠예요. 한 번만 넣어 두면 계속 써요.</p>
       </div>
       <button id="keySheetClose" class="sheet-close" type="button" aria-label="닫기">✕</button>
     </div>
@@ -418,6 +457,25 @@
         <li>위 칸에 붙여넣고 [저장]을 누르면 끝!</li>
       </ol>
     </div>
+    <div class="tc-sec">
+      <div class="tc-sec-head">
+        <h3>🎙️ 타입캐스트 AI 성우 <span class="tc-opt">선택</span></h3>
+        <span id="tcKeyState" class="tc-badge tc-badge--off">기기 음성</span>
+      </div>
+      <p class="tc-desc">키를 넣으면 더 자연스러운 AI 성우 목소리로 읽어 줘요. 없으면 지금처럼 기기 음성으로 읽어요.</p>
+      <div class="key-field">
+        <input id="tcKeyInput" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="타입캐스트 API 키" aria-label="타입캐스트 API 키">
+        <button id="tcKeyPeek" class="peek" type="button" aria-pressed="false">보기</button>
+      </div>
+      <p class="tc-note">🔒 키는 이 폰(브라우저)에만 저장되고, 말하기 음성을 만들 때 타입캐스트 서버로만 전송돼요. 무료 플랜은 한 달에 15,000자까지 쓸 수 있어요.</p>
+      <div class="sheet-actions">
+        <button id="tcKeySave" class="btn-primary" type="button">저장</button>
+        <button id="tcKeyDelete" class="btn-outline" type="button">삭제</button>
+      </div>
+      <div class="tc-guide">
+        <b>키 받는 곳</b> · typecast.ai 로그인 → 개발자(API) 메뉴 → API 키 복사 → 위 칸에 붙여넣고 [저장]
+      </div>
+    </div>
   </div>
 </div>
 
@@ -433,13 +491,47 @@
   var LS = {
     key: 'daeshinMalhae.apiKey.v1',
     inherit: 'aptBroadcastAi.apiKey.v1',   // 같은 오리진의 아파트보이스 키
-    recent: 'daeshinMalhae.recent.v1'
+    recent: 'daeshinMalhae.recent.v1',
+    tcKey: 'daeshinMalhae.typecastKey.v1',   // 타입캐스트 AI 성우 키 (이 폰에만)
+    tcVoice: 'daeshinMalhae.typecastVoice.v1'
   };
   var API_ROOT = 'https://generativelanguage.googleapis.com/v1beta';
   var MODEL_CHAIN = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
   var REQ_TIMEOUT_MS = 25000;
   var MAX_RECENT = 5;
   var MAX_TEXT = 300;
+
+  /* 타입캐스트 TTS (문장을 AI 성우 목소리로 읽어 줌) */
+  var TC_TTS_URL = 'https://api.typecast.ai/v1/text-to-speech';
+  var TC_MODEL = 'ssfm-v31';
+  var TC_LANG = 'kor';
+  var TC_TIMEOUT_MS = 25000;
+  var TC_MAX_TEXT = 2000;
+  var TC_VOICES = {
+    heesu:   { id: 'tc_6afe5f98176d7a1ba4cde0d0', name: '희수' },   // 여 · young · 밝은 대화체
+    hyunjun: { id: 'tc_6a6194d59eea84806aea652c', name: '현준' },   // 남 · young · 밝은 광고체
+    nayoon:  { id: 'tc_6aab6f4f07622ec83b7ec21a', name: '나윤' },   // 여 · young · 라디오/대화체
+    hyojoo:  { id: 'tc_6b07919e4836891f11b76a1c', name: '효주' },   // 여 · young · 다정한 안내체
+    ozzie:   { id: 'tc_6af54d6a6b24a08feffb40b4', name: '오지' },   // 남 · middle · 이야기체
+    jinheon: { id: 'tc_6af54d77f4d336c400d1370d', name: '진헌' }    // 남 · young · 차분한 안내체
+  };
+  /* 결과 카드의 목소리 칩 — '자동'은 톤별 기본 보이스를 따른다 */
+  var TC_VOICE_CHIPS = {
+    auto:    { label: '자동',     voice: '' },
+    brightF: { label: '여·밝음', voice: 'heesu' },
+    brightM: { label: '남·밝음', voice: 'hyunjun' },
+    calmF:   { label: '여·차분', voice: 'nayoon' },
+    deepM:   { label: '남·진중', voice: 'ozzie' }
+  };
+  /* 앱의 6톤 → 타입캐스트 감정 프리셋/세기 + 자동 기본 보이스 */
+  var TC_TONE = {
+    comic:   { preset: 'happy',    intensity: 1.4, voice: 'hyunjun' },
+    serious: { preset: 'normal',   intensity: 0.9, voice: 'ozzie' },
+    confess: { preset: 'normal',   intensity: 0.9, voice: 'nayoon' },
+    warm:    { preset: 'happy',    intensity: 0.6, voice: 'hyojoo' },
+    firm:    { preset: 'tonedown', intensity: 1.0, voice: 'ozzie' },
+    sorry:   { preset: 'sad',      intensity: 1.0, voice: 'nayoon' }
+  };
 
   function lsGet(k) { try { return window.localStorage.getItem(k) || ''; } catch (e) { return ''; } }
   function lsSet(k, v) { try { window.localStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -468,11 +560,21 @@
     tone: 'comic',
     busy: false,
     speaking: false,
+    ttsLoading: false,
+    voiceSel: 'auto',
     playingId: '',
     curTone: 'comic',
     curCtx: null,
     recent: [],
     lastInherited: false
+  };
+
+  var tc = {
+    cache: {},        // text|tone|voiceId → {status:'pending'|'ready'|'error', arrayBuffer, audioBuffer, blobUrl, promise}
+    ac: null,         // AudioContext (iOS는 탭 안에서 resume 해 둬야 소리가 남)
+    srcNode: null,
+    audioEl: null,
+    playToken: 0      // 멈추거나 새 재생을 시작하면 올려서 늦게 온 응답을 무시
   };
 
   var el = {};
@@ -723,6 +825,333 @@
   }
 
   /* =====================================================================
+     3.5) 타입캐스트 AI 성우 (TTS)
+     ===================================================================== */
+  function getTcKey() { return trim(lsGet(LS.tcKey)); }
+  function getTcVoiceSel() {
+    var v = lsGet(LS.tcVoice);
+    return TC_VOICE_CHIPS[v] ? v : 'auto';
+  }
+
+  function tcVoiceIdFor(toneKey, sel) {
+    var chip = TC_VOICE_CHIPS[sel] || TC_VOICE_CHIPS.auto;
+    var name = chip.voice || (TC_TONE[toneKey] || TC_TONE.comic).voice;
+    return TC_VOICES[name].id;
+  }
+
+  function tcCacheKey(text, toneKey, voiceId) {
+    return String(text) + '\u241f' + toneKey + '\u241f' + voiceId;
+  }
+
+  function tcErr(kind, status, message) { return makeErr(kind, { status: status || 0, message: message || '' }); }
+
+  function tcHttpErr(status, txt) {
+    var msg = '';
+    try {
+      var j = JSON.parse(txt || '{}');
+      msg = (j && (j.message || (j.error && j.error.message) || j.detail)) || '';
+    } catch (e) { msg = String(txt || '').slice(0, 200); }
+    msg = String(msg);
+    if (status === 401 || status === 403) return tcErr('auth', status, msg);
+    if (status === 402) return tcErr('credit', status, msg);
+    if (status === 429) return tcErr('quota', status, msg);
+    if (status >= 500) return tcErr('busy', status, msg);
+    return tcErr('http', status, msg);
+  }
+
+  function tcToastErr(err) {
+    var kind = err && err.kind;
+    if (kind === 'credit') toast('타입캐스트 무료 크레딧을 다 썼어요 · 기기 음성으로 읽을게요');
+    else if (kind === 'quota') toast('지금은 타입캐스트 한도에 걸렸어요 · 기기 음성으로 읽을게요');
+    else if (kind === 'auth') toast('타입캐스트 키가 맞지 않아요 · 기기 음성으로 읽을게요');
+    else if (kind === 'timeout' || kind === 'network') toast('AI 성우 연결이 안 돼요 · 기기 음성으로 읽을게요');
+    else toast('AI 성우 음성을 못 만들어요 · 기기 음성으로 읽을게요');
+  }
+
+  function tcClearCache() {
+    for (var k in tc.cache) {
+      if (Object.prototype.hasOwnProperty.call(tc.cache, k)) {
+        var r = tc.cache[k];
+        if (r && r.blobUrl) { try { URL.revokeObjectURL(r.blobUrl); } catch (e) {} }
+      }
+    }
+    tc.cache = {};
+  }
+
+  /* 문장·톤·목소리가 같으면 캐시를 재사용한다 (무료 크레딧 아끼기) */
+  function tcFetch(text, toneKey, voiceId) {
+    var key = tcCacheKey(text, toneKey, voiceId);
+    if (tc.cache[key]) return tc.cache[key];
+    var apiKey = getTcKey();
+    var rec = { key: key, text: text, tone: toneKey, voiceId: voiceId, status: 'pending',
+      promise: null, arrayBuffer: null, audioBuffer: null, blobUrl: '', error: null };
+    if (!apiKey) { rec.status = 'error'; rec.error = tcErr('nokey', 0, ''); return rec; }
+    tc.cache[key] = rec;
+    var tp = TC_TONE[toneKey] || TC_TONE.comic;
+    var body = {
+      voice_id: voiceId,
+      text: text,
+      model: TC_MODEL,
+      language: TC_LANG,
+      prompt: { emotion_type: 'preset', emotion_preset: tp.preset, emotion_intensity: tp.intensity },
+      output: { audio_format: 'wav' }
+    };
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = null;
+    var opts = { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-API-KEY': apiKey }, body: JSON.stringify(body) };
+    if (ctrl) {
+      opts.signal = ctrl.signal;
+      timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, TC_TIMEOUT_MS);
+    }
+    rec.promise = fetch(TC_TTS_URL, opts).then(function (res) {
+      if (timer) clearTimeout(timer);
+      if (!res.ok) {
+        return res.text().then(function (txt) { throw tcHttpErr(res.status || 0, txt); },
+          function () { throw tcHttpErr(res.status || 0, ''); });
+      }
+      return res.arrayBuffer().then(function (buf) {
+        if (!buf || buf.byteLength < 44) throw tcErr('empty', res.status || 0, 'empty audio');
+        rec.arrayBuffer = buf;
+        try { rec.blobUrl = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })); } catch (e) {}
+        rec.status = 'ready';
+        return rec;
+      });
+    }, function (err) {
+      if (timer) clearTimeout(timer);
+      if (err && err.name === 'AbortError') throw tcErr('timeout', 0, '');
+      throw tcErr('network', 0, err && err.message);
+    }).catch(function (err) {
+      rec.status = 'error';
+      rec.error = (err && err.kind) ? err : tcErr('http', 0, String(err));
+      if (tc.cache[key] === rec) { try { delete tc.cache[key]; } catch (e) { tc.cache[key] = null; } }
+      throw rec.error;
+    });
+    return rec;
+  }
+
+  /* 생성 직후 백그라운드 미리 받기 — 이미 받았거나 받는 중이면 다시 요청하지 않는다 */
+  function prefetchTts(text, toneKey) {
+    if (!getTcKey()) return;
+    text = trim(text);
+    if (!text || text.length > TC_MAX_TEXT) return;
+    var voiceId = tcVoiceIdFor(toneKey, state.voiceSel);
+    var key = tcCacheKey(text, toneKey, voiceId);
+    if (tc.cache[key]) return;
+    var rec = tcFetch(text, toneKey, voiceId);
+    if (!rec.promise) return;
+    rec.promise.then(function () {
+      if (tc.ac && rec.arrayBuffer) { tcDecode(rec).catch(function () {}); }
+    }, function () {});  // 실패는 말하기를 누를 때 조용히 기기 음성으로 폴백하며 알린다
+  }
+
+  function tcAudioCtor() { return window.AudioContext || window.webkitAudioContext || null; }
+
+  function tcEnsureAc() {
+    if (tc.ac) return tc.ac;
+    var Ctor = tcAudioCtor();
+    if (!Ctor) return null;
+    try { tc.ac = new Ctor(); } catch (e) { tc.ac = null; }
+    return tc.ac;
+  }
+
+  /* 반드시 사용자 탭(클릭 핸들러) 안에서 동기적으로 불러야 iOS에서 소리가 난다 */
+  function tcUnlockAudio() {
+    var ac = tcEnsureAc();
+    if (!ac) return;
+    try {
+      if (ac.state === 'suspended' && typeof ac.resume === 'function') {
+        var pr = ac.resume();
+        if (pr && typeof pr.catch === 'function') pr.catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  function tcDecode(rec) {
+    if (rec.audioBuffer) return Promise.resolve(rec.audioBuffer);
+    if (rec.decoded) return rec.decoded;
+    var ac = tcEnsureAc();
+    if (!ac || typeof ac.decodeAudioData !== 'function' || !rec.arrayBuffer) {
+      return Promise.reject(tcErr('decode', 0, 'no audio'));
+    }
+    var copy = rec.arrayBuffer.slice(0);
+    rec.decoded = new Promise(function (resolve, reject) {
+      var done = false;
+      function ok(buf) { if (done) return; done = true; rec.audioBuffer = buf; resolve(buf); }
+      function fail(e) { if (done) return; done = true; rec.decoded = null; reject(tcErr('decode', 0, e && e.message ? e.message : 'decode error')); }
+      try {
+        var r = ac.decodeAudioData(copy, ok, fail);
+        if (r && typeof r.then === 'function') r.then(ok, fail);
+      } catch (e) { fail(e); }
+    });
+    return rec.decoded;
+  }
+
+  function tcStopPlayback() {
+    if (tc.srcNode) {
+      var s = tc.srcNode;
+      tc.srcNode = null;
+      try { s.onended = null; } catch (e) {}
+      try { s.stop(); } catch (e) {}
+      try { s.disconnect(); } catch (e) {}
+    }
+    if (tc.audioEl) {
+      var a = tc.audioEl;
+      tc.audioEl = null;
+      try { a.onended = null; } catch (e) {}
+      try { a.pause(); } catch (e) {}
+    }
+  }
+
+  function tcStartRec(rec, token) {
+    if (token !== tc.playToken) return;
+    var ac = tc.ac;
+    if (ac && rec.audioBuffer) {
+      var src;
+      try {
+        src = ac.createBufferSource();
+        src.buffer = rec.audioBuffer;
+        src.connect(ac.destination);
+      } catch (e) {
+        if (token === tc.playToken) { setTtsLoading(false); speakNow(rec.text, rec.tone); }
+        return;
+      }
+      tc.srcNode = src;
+      src.onended = function () {
+        if (tc.srcNode !== src) return;
+        tc.srcNode = null;
+        if (token === tc.playToken) { setTtsLoading(false); setSpeaking(false); }
+      };
+      try {
+        if (ac.state === 'suspended' && typeof ac.resume === 'function') {
+          var pr = ac.resume();
+          if (pr && typeof pr.catch === 'function') pr.catch(function () {});
+        }
+      } catch (e) {}
+      try { src.start(0); } catch (e) {
+        tc.srcNode = null;
+        if (token === tc.playToken) { setTtsLoading(false); speakNow(rec.text, rec.tone); }
+        return;
+      }
+      setTtsLoading(false);
+      setSpeaking(true);
+      return;
+    }
+    if (rec.blobUrl) {
+      var a;
+      try { a = new Audio(rec.blobUrl); } catch (e) { a = null; }
+      if (a) {
+        tc.audioEl = a;
+        a.onended = function () {
+          if (tc.audioEl !== a) return;
+          tc.audioEl = null;
+          if (token === tc.playToken) { setTtsLoading(false); setSpeaking(false); }
+        };
+        try {
+          var p = a.play();
+          if (p && typeof p.catch === 'function') p.catch(function () {
+            if (tc.audioEl === a) tc.audioEl = null;
+            if (token === tc.playToken) { setTtsLoading(false); speakNow(rec.text, rec.tone); }
+          });
+        } catch (e) {
+          tc.audioEl = null;
+          if (token === tc.playToken) { setTtsLoading(false); speakNow(rec.text, rec.tone); }
+          return;
+        }
+        setTtsLoading(false);
+        setSpeaking(true);
+        return;
+      }
+    }
+    if (token === tc.playToken) { setTtsLoading(false); speakNow(rec.text, rec.tone); }
+  }
+
+  /* 말하기 클릭 핸들러에서 동기 호출 — 캐시가 있으면 바로(탭 안에서) 재생 */
+  function speakWithTypecast(text, toneKey) {
+    text = trim(text);
+    if (!text) { toast('읽을 문장이 없어요'); return; }
+    tcUnlockAudio();
+    var myToken = ++tc.playToken;
+    var voiceId = tcVoiceIdFor(toneKey, state.voiceSel);
+    var key = tcCacheKey(text, toneKey, voiceId);
+    var rec = tc.cache[key];
+
+    function playWhenReady(r) {
+      if (myToken !== tc.playToken) return;
+      var ac = tcEnsureAc();
+      if (ac && typeof ac.decodeAudioData === 'function') {
+        tcDecode(r).then(function () {
+          if (myToken !== tc.playToken) return;
+          tcStartRec(r, myToken);
+        }, function () {
+          if (myToken !== tc.playToken) return;
+          if (tc.cache[key] === r) { try { delete tc.cache[key]; } catch (e) {} }
+          setTtsLoading(false);
+          toast('AI 성우 음성을 못 읽어요 · 기기 음성으로 읽을게요');
+          speakNow(text, toneKey);
+        });
+      } else {
+        tcStartRec(r, myToken);
+      }
+    }
+
+    if (rec && rec.status === 'ready') {
+      setTtsLoading(true);
+      playWhenReady(rec);
+      return;
+    }
+    if (!rec || rec.status !== 'pending') {
+      rec = tcFetch(text, toneKey, voiceId);
+    }
+    if (!rec.promise) {
+      setTtsLoading(false);
+      speakNow(text, toneKey);
+      return;
+    }
+    setTtsLoading(true);
+    rec.promise.then(function (r) {
+      if (myToken !== tc.playToken) return;
+      playWhenReady(r);
+    }, function (err) {
+      if (myToken !== tc.playToken) return;
+      setTtsLoading(false);
+      tcToastErr(err);
+      speakNow(text, toneKey);
+    });
+  }
+
+  function selectVoice(sel, silent) {
+    if (!TC_VOICE_CHIPS[sel]) sel = 'auto';
+    state.voiceSel = sel;
+    lsSet(LS.tcVoice, sel);
+    var btns = el.voiceChips ? el.voiceChips.querySelectorAll('.vchip') : [];
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].getAttribute('data-voice') === sel;
+      btns[i].classList.toggle('is-on', on);
+      btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    if (silent !== true && el.resultCard && !el.resultCard.hidden) {
+      if (state.speaking || state.ttsLoading) stopSpeaking();
+      var txt = trim(el.resultText.value);
+      if (txt) prefetchTts(txt, state.curTone);
+    }
+  }
+
+  function updateTcUI() {
+    var ok = !!getTcKey();
+    if (el.tcKeyState) {
+      el.tcKeyState.textContent = ok ? 'AI 성우 ON' : '기기 음성';
+      el.tcKeyState.classList.toggle('tc-badge--on', ok);
+      el.tcKeyState.classList.toggle('tc-badge--off', !ok);
+    }
+    if (el.tcKeyInput) el.tcKeyInput.placeholder = ok ? '바꿀 때만 새 키를 붙여넣으세요' : '타입캐스트 API 키';
+    if (el.voiceBox) {
+      el.voiceBox.classList.toggle('is-ai', ok);
+      el.voiceBox.classList.toggle('voice-box--off', !ok);
+    }
+    if (el.voiceStatus) el.voiceStatus.textContent = ok ? 'AI 성우 (타입캐스트)' : '기기 음성';
+  }
+
+  /* =====================================================================
      4) 말하기 (speechSynthesis)
      ===================================================================== */
   function refreshVoices() {
@@ -751,10 +1180,21 @@
   function setSpeaking(b) {
     state.speaking = !!b;
     if (!state.speaking) state.playingId = '';
+    var active = state.speaking || state.ttsLoading;
     el.speakBtn.classList.toggle('is-speaking', state.speaking);
-    el.speakBtn.setAttribute('aria-pressed', state.speaking ? 'true' : 'false');
-    el.speakBtnText.textContent = state.speaking ? '멈추기' : '말하기';
-    el.resultCard.classList.toggle('is-speaking', state.speaking);
+    el.speakBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    el.speakBtnText.textContent = state.speaking ? '멈추기' : (state.ttsLoading ? '목소리 준비 중…' : '말하기');
+    el.resultCard.classList.toggle('is-speaking', active);
+    highlightRecent();
+  }
+
+  function setTtsLoading(b) {
+    state.ttsLoading = !!b;
+    if (el.speakBtn) el.speakBtn.classList.toggle('is-loading', state.ttsLoading);
+    var active = state.speaking || state.ttsLoading;
+    if (el.speakBtn) el.speakBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    if (el.speakBtnText) el.speakBtnText.textContent = state.speaking ? '멈추기' : (state.ttsLoading ? '목소리 준비 중…' : '말하기');
+    if (el.resultCard) el.resultCard.classList.toggle('is-speaking', active);
     highlightRecent();
   }
 
@@ -806,6 +1246,10 @@
   function stopSpeaking() {
     curUtter = null;
     try { if (window.speechSynthesis && typeof window.speechSynthesis.cancel === 'function') window.speechSynthesis.cancel(); } catch (e) {}
+    tc.playToken++;   // 준비 중이던 AI 성우 응답이 늦게 와도 재생하지 않는다
+    tcStopPlayback();
+    state.ttsLoading = false;
+    if (el.speakBtn) el.speakBtn.classList.remove('is-loading');
     setSpeaking(false);
   }
 
@@ -968,8 +1412,10 @@
     state.curCtx = { keyword: item.keyword || '', target: item.target || '', tone: state.curTone };
     selectTone(state.curTone, true);
     showResult(item.text, state.curTone, item.target || '', true);
+    if (state.speaking || state.ttsLoading) stopSpeaking();
     state.playingId = item.id;
-    speakNow(item.text, state.curTone);
+    if (getTcKey()) speakWithTypecast(item.text, state.curTone);
+    else speakNow(item.text, state.curTone);
   }
 
   /* =====================================================================
@@ -982,7 +1428,7 @@
       openKeySheet(true);
       return;
     }
-    if (state.speaking) stopSpeaking();
+    if (state.speaking || state.ttsLoading) stopSpeaking();
     hideHint();
     setBusy(true);
     var prompt = buildPrompt(ctx.keyword, ctx.target, ctx.tone);
@@ -996,6 +1442,7 @@
       state.curCtx = ctx;
       showResult(out.text, ctx.tone, ctx.target);
       pushRecent({ text: out.text, tone: ctx.tone, keyword: ctx.keyword, target: ctx.target });
+      prefetchTts(out.text, ctx.tone);   // 타입캐스트 키가 있으면 미리 받아 둔다
     }).catch(function (err) {
       setBusy(false);
       handleErr(err);
@@ -1051,9 +1498,11 @@
       'targetChips', 'targetCustom', 'toneChips',
       'generateBtn', 'generateBtnText', 'genHint',
       'resultCard', 'resultText', 'charCount', 'resultTag', 'eq',
+      'voiceBox', 'voiceStatus', 'voiceChips',
       'speakBtn', 'speakBtnText', 'regenBtn', 'regenBtnText', 'copyBtn', 'copyBtnText',
       'recentSec', 'recentList', 'recentClear',
       'keySheet', 'keySheetClose', 'keyState', 'keyStateText', 'keyInput', 'keyPeek', 'keySave', 'keyDelete',
+      'tcKeyState', 'tcKeyInput', 'tcKeyPeek', 'tcKeySave', 'tcKeyDelete',
       'toast'].forEach(function (id) { el[id] = $(id); });
   }
 
@@ -1091,6 +1540,50 @@
       updateKeyUI();
       toast('저장된 키를 지웠어요');
     });
+
+    /* 타입캐스트 AI 성우 키 */
+    el.tcKeyPeek.addEventListener('click', function () {
+      var show = el.tcKeyInput.type === 'password';
+      el.tcKeyInput.type = show ? 'text' : 'password';
+      el.tcKeyPeek.textContent = show ? '숨기기' : '보기';
+      el.tcKeyPeek.setAttribute('aria-pressed', show ? 'true' : 'false');
+    });
+    el.tcKeySave.addEventListener('click', function () {
+      var v = trim(el.tcKeyInput.value);
+      if (!v) { toast('타입캐스트 키를 붙여넣어 주세요'); try { el.tcKeyInput.focus(); } catch (e) {} return; }
+      if (state.speaking || state.ttsLoading) stopSpeaking();
+      lsSet(LS.tcKey, v);
+      el.tcKeyInput.value = '';
+      el.tcKeyInput.type = 'password';
+      el.tcKeyPeek.textContent = '보기';
+      el.tcKeyPeek.setAttribute('aria-pressed', 'false');
+      tcClearCache();
+      updateTcUI();
+      closeKeySheet();
+      hideHint();
+      toast('타입캐스트 키를 저장했어요 · AI 성우 켜짐');
+      if (!el.resultCard.hidden) prefetchTts(el.resultText.value, state.curTone);
+    });
+    el.tcKeyDelete.addEventListener('click', function () {
+      if (!getTcKey()) { toast('저장된 타입캐스트 키가 없어요'); return; }
+      if (state.speaking || state.ttsLoading) stopSpeaking();
+      lsDel(LS.tcKey);
+      el.tcKeyInput.value = '';
+      tcClearCache();
+      updateTcUI();
+      toast('타입캐스트 키를 지웠어요 · 기기 음성으로 읽어요');
+    });
+
+    /* 첫 탭에서 오디오 잠금을 풀어 둔다 (iOS) */
+    var unlockOnce = function () {
+      tcUnlockAudio();
+      document.removeEventListener('pointerdown', unlockOnce);
+      document.removeEventListener('touchstart', unlockOnce);
+      document.removeEventListener('click', unlockOnce);
+    };
+    document.addEventListener('pointerdown', unlockOnce, { passive: true });
+    document.addEventListener('touchstart', unlockOnce, { passive: true });
+    document.addEventListener('click', unlockOnce);
 
     /* ① 키워드 */
     el.keyword.addEventListener('input', function () { syncKeywordUI(); clearHint(); });
@@ -1139,12 +1632,25 @@
     el.regenBtn.addEventListener('click', regenerate);
 
     /* 결과 편집 */
-    el.resultText.addEventListener('input', function () { updateCount(); autosize(); });
+    el.resultText.addEventListener('input', function () {
+      updateCount();
+      autosize();
+      // 문장을 고치면 미리 받아 둔 음성은 무효 — 재생 중이면 멈추고 다음 말하기 때 새로 받는다
+      if (state.speaking || state.ttsLoading) stopSpeaking();
+    });
+
+    /* AI 성우 목소리 칩 */
+    el.voiceChips.addEventListener('click', function (ev) {
+      var b = closestByClass(ev.target, 'vchip');
+      if (!b) return;
+      selectVoice(b.getAttribute('data-voice') || 'auto');
+    });
 
     /* 말하기 / 멈추기 — 클릭 핸들러 안에서 동기적으로 speak */
     el.speakBtn.addEventListener('click', function () {
-      if (state.speaking) { stopSpeaking(); return; }
+      if (state.speaking || state.ttsLoading) { stopSpeaking(); return; }
       state.playingId = '';
+      if (getTcKey()) { speakWithTypecast(el.resultText.value, state.curTone); return; }
       speakNow(el.resultText.value, state.curTone);
     });
 
@@ -1205,6 +1711,9 @@
       }
     } catch (e) {}
     initKey();
+    state.voiceSel = getTcVoiceSel();
+    selectVoice(state.voiceSel, true);
+    updateTcUI();
     state.recent = loadRecent();
     renderRecent();
     selectTone('comic', true);
