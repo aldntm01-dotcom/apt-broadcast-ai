@@ -244,6 +244,22 @@
   .btn-small:active{transform:scale(.97)}
   .subpanel .row{margin-top:0}
   .subpanel .voice-status{margin-top:6px}
+  /* 타입캐스트 AI 성우 — 아나운서 보이스 4종 선택 */
+  .tcv-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:8px}
+  .tcv-btn{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;min-height:48px;padding:6px 10px;border:1px solid rgba(2,132,199,.16);border-radius:12px;background:rgba(255,255,255,.8);text-align:left;transition:.15s}
+  .tcv-btn .tcv-name{display:block;font-size:12.5px;font-weight:800;color:var(--ink);letter-spacing:-.02em;line-height:1.3}
+  .tcv-btn .tcv-sub{display:block;font-size:10.5px;font-weight:600;color:var(--sub);line-height:1.3}
+  .tcv-btn.is-on{background:var(--grad);border-color:transparent;box-shadow:0 5px 12px rgba(2,132,199,.26)}
+  .tcv-btn.is-on .tcv-name,.tcv-btn.is-on .tcv-sub{color:#fff}
+  .tc-sec{margin-top:14px;padding-top:12px;border-top:1px solid var(--line-soft)}
+  .tc-sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .tc-sec-head h3{margin:0;font-size:13.5px;font-weight:800;letter-spacing:-.025em;color:var(--ink);display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .tc-opt{flex:none;display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:999px;background:rgba(2,132,199,.10);color:#0A6A96;font-size:10px;font-weight:800}
+  .tc-badge{flex:none;display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;background:rgba(2,132,199,.08);color:var(--sub);font-size:10.5px;font-weight:800;white-space:nowrap}
+  .tc-badge--on{background:rgba(13,148,136,.14);color:#0B6B62}
+  .tc-desc{margin:5px 2px 8px;font-size:11.5px;font-weight:600;color:var(--sub);line-height:1.5}
+  .tc-guide{margin-top:10px;font-size:11px;color:var(--ink-2);line-height:1.65}
+  .tc-guide b{font-weight:800;color:var(--ink-2)}
   .option-hint{margin:7px 0 0;font-size:11px;font-weight:500;color:var(--muted);line-height:1.5}
   .option-hint b{color:var(--ink-2);font-weight:700}
   .ios-hint{margin-top:8px}
@@ -803,6 +819,19 @@
             <button id="voiceRefreshBtn" class="btn-small" type="button" title="음성 목록 새로 고침" aria-label="음성 목록 새로 고침" data-i18n-title="voice.refresh.title" data-i18n-aria="voice.refresh.title">↻</button>
           </div>
         </div>
+
+        <div id="tcPanel" class="subpanel" hidden>
+          <div class="subpanel-head">
+            <b data-i18n="tc.head">AI 성우 선택 (아나운서 4종)</b>
+            <span id="tcBadge" class="badge warn"><span class="dot"></span><span id="tcBadgeText" data-i18n="tc.badge.need">키 필요</span></span>
+          </div>
+          <div id="tcVoiceGrid" class="tcv-grid" role="radiogroup" aria-label="타입캐스트 AI 성우 선택" data-i18n-aria="tc.aria"></div>
+          <div class="row">
+            <button id="tcKeyBtn" class="btn-small" type="button" data-i18n="tc.openKey">타입캐스트 키 넣기</button>
+          </div>
+          <span id="tcStatus" class="voice-status"></span>
+          <p class="option-hint" data-i18n="tc.hint">타입캐스트 AI 성우는 방송용 표준 톤(감정 보통)으로 읽습니다. 무료 플랜은 한 달에 15,000자까지 쓸 수 있어요.</p>
+        </div>
       </div>
 
       <!-- 4) 읽는 속도 · 반복 -->
@@ -953,6 +982,27 @@
         </ol>
         <p class="warn-line" data-i18n="guide.warn">키는 이 파일의 브라우저 저장소(localStorage)에만 들어가고, 구글 서버 외에는 어디로도 보내지 않습니다. 이 HTML 파일을 다른 사람에게 보내면 키도 함께 갈 수 있으니 주의하세요.</p>
       </div>
+
+      <div class="tc-sec" id="tcSection">
+        <div class="tc-sec-head">
+          <h3><span data-i18n="tc.sec.title">🎙️ 타입캐스트 AI 성우</span><span class="tc-opt" data-i18n="tc.opt">선택</span></h3>
+          <span id="tcKeyState" class="tc-badge tc-badge--off" data-i18n="tc.key.off">키 없음 · 기기 음성 사용</span>
+        </div>
+        <p class="tc-desc" data-i18n="tc.desc">키를 넣으면 더 자연스러운 AI 성우 목소리로 방송을 읽어 줘요. 없으면 지금처럼 기기 음성·Supertonic으로 읽어요.</p>
+        <label class="field-label" for="tcKeyInput" data-i18n="tc.label">타입캐스트 API 키</label>
+        <div class="key-field">
+          <input id="tcKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="타입캐스트 API 키를 붙여넣으세요" data-i18n-ph="tc.ph">
+          <button id="tcKeyPeek" class="peek" type="button" aria-pressed="false" data-i18n="key.peek">보기</button>
+        </div>
+        <p class="option-hint" data-i18n="tc.note">🔒 키는 이 폰(브라우저)에만 저장되고, 음성을 만들 때 타입캐스트 서버로만 전송돼요. 무료 플랜은 한 달에 15,000자까지 쓸 수 있어요.</p>
+        <div class="sheet-actions">
+          <button id="tcKeySave" class="btn-primary" type="button" data-i18n="key.save">저장</button>
+          <button id="tcKeyDelete" class="btn-outline" type="button" data-i18n="key.delete">삭제</button>
+        </div>
+        <div class="guide tc-guide">
+          <b data-i18n="tc.guide.title">키 받는 곳</b> · <span data-i18n="tc.guide">typecast.ai 로그인 → 개발자(API) 메뉴 → API 키 복사 → 위 칸에 붙여넣고 [저장]</span>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -987,7 +1037,12 @@
     repeat: 'aptBroadcastAi.repeat.v1',
     superBase: 'aptBroadcastAi.supertonicBase.v1',
     aptName: 'aptBcast.aptName',
-    lang: 'aptBroadcastAi.lang.v1'
+    lang: 'aptBroadcastAi.lang.v1',
+    tcKey: 'aptBroadcastAi.typecastKey.v1',
+    tcVoice: 'aptBroadcastAi.voiceTypecast.v1',
+    tcInherit: 'daeshinMalhae.typecastKey.v1',
+    tcInherited: 'aptBroadcastAi.typecastKey.auto.v1',
+    voiceManual: 'aptBroadcastAi.voiceManual.v1'
   };
 
   /* =====================================================================
@@ -1007,7 +1062,22 @@
 
   var VOICE_DEVICE = 'device';
   var VOICE_SUPER = 'supertonic';
+  var VOICE_TYPECAST = 'typecast';
   var DEFAULT_ST_SPEAKER = 'F1';
+  /* 타입캐스트 AI 성우 (TTS) — 키는 사용자가 설정 시트에서 넣고 이 폰의 localStorage에만 저장한다 */
+  var TC_TTS_URL = 'https://api.typecast.ai/v1/text-to-speech';
+  var TC_MODEL = 'ssfm-v31';
+  var TC_TIMEOUT_MS = 25000;
+  var TC_MAX_TEXT = 2000;
+  var TC_LANG = { ko: 'kor', en: 'eng', ja: 'jpn', zh: 'zho' };
+  var TC_DEFAULT_VOICE = 'seohyeon';
+  /* 방송용 아나운서 계열 4종 (voices_ssfm_v31.json에서 ssfm-v31 감정 7종 지원 확인) */
+  var TC_VOICES = [
+    { id: 'seohyeon', voiceId: 'tc_69f2e455ea79fd197aa0476f' },   // 서현 · 여 · Announcer
+    { id: 'kangil',   voiceId: 'tc_68d4b115f0486108a7eefb37' },   // 강일 · 남 · Announcer
+    { id: 'seungjae', voiceId: 'tc_67919fb54fd00e0217d2cff0' },   // 승재 · 남 · News Reporter
+    { id: 'jinhee',   voiceId: 'tc_6731b2b2478a48710ecc9158' }    // 진희 · 여 · Announcer
+  ];
   /* iOS Safari 오디오 잠금을 풀 때 쓰는 0.08초 무음 WAV */
   var SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRiQFAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';
 
@@ -1167,6 +1237,32 @@
       'voice.localGroup': '이 컴퓨터에 설치된 음성', 'voice.onlineGroup': '온라인 고음질 (권장)',
       'voice.unsupported': '이 브라우저는 음성 출력을 지원하지 않습니다. Chrome·Edge·Safari 최신 버전을 써 주세요.',
       'voice.refreshed': '음성 목록을 새로 고쳤습니다.', 'voice.f': '여성', 'voice.m': '남성',
+      'voice.card.tc.name': '🎙 타입캐스트 AI 성우 (아나운서 4종)', 'voice.card.tc.desc': '자연스러운 AI 아나운서 · 무료 월 15,000자',
+      'voice.status.tc': '‘{name}’ · 타입캐스트 AI 성우',
+      'voice.status.tcNoKey': '타입캐스트 키가 없어 기기 기본 음성으로 방송합니다.',
+      'tc.head': 'AI 성우 선택 (아나운서 4종)', 'tc.aria': '타입캐스트 AI 성우 선택',
+      'tc.badge.need': '키 필요', 'tc.badge.on': 'AI 성우 ON', 'tc.openKey': '타입캐스트 키 넣기',
+      'tc.hint': '타입캐스트 AI 성우는 방송용 표준 톤(감정 보통)으로 읽습니다. 무료 플랜은 한 달에 15,000자까지 쓸 수 있어요.',
+      'tc.status.on': '‘{name}’ 선택됨 · AI 성우로 방송합니다.',
+      'tc.status.need': '키를 넣으면 이 목소리로 방송해요. 지금은 기기 기본 음성으로 방송합니다.',
+      'tc.sec.title': '🎙️ 타입캐스트 AI 성우', 'tc.opt': '선택',
+      'tc.desc': '키를 넣으면 더 자연스러운 AI 성우 목소리로 방송을 읽어 줘요. 없으면 지금처럼 기기 음성·Supertonic으로 읽어요.',
+      'tc.label': '타입캐스트 API 키', 'tc.ph': '타입캐스트 API 키를 붙여넣으세요', 'tc.ph.change': '바꿀 때만 새 키를 붙여넣으세요',
+      'tc.note': '🔒 키는 이 폰(브라우저)에만 저장되고, 음성을 만들 때 타입캐스트 서버로만 전송돼요. 무료 플랜은 한 달에 15,000자까지 쓸 수 있어요.',
+      'tc.guide.title': '키 받는 곳', 'tc.guide': 'typecast.ai 로그인 → 개발자(API) 메뉴 → API 키 복사 → 위 칸에 붙여넣고 [저장]',
+      'tc.key.off': '키 없음 · 기기 음성 사용', 'tc.key.on': '인증됨 · AI 성우 사용 가능', 'tc.key.inherited': '인증됨 · 대신말해에 저장된 키를 그대로 가져왔어요',
+      'tc.saved': '타입캐스트 키를 저장했어요 · AI 성우 켜짐', 'tc.deleted': '타입캐스트 키를 지웠어요 · 기기 음성으로 방송합니다',
+      'tc.empty': '타입캐스트 키를 붙여넣어 주세요', 'tc.noKeySaved': '저장된 타입캐스트 키가 없어요',
+      'tc.voice.seohyeon.name': '서현', 'tc.voice.seohyeon.sub': '여 · 아나운서',
+      'tc.voice.kangil.name': '강일', 'tc.voice.kangil.sub': '남 · 아나운서',
+      'tc.voice.seungjae.name': '승재', 'tc.voice.seungjae.sub': '남 · 뉴스 아나운서',
+      'tc.voice.jinhee.name': '진희', 'tc.voice.jinhee.sub': '여 · 뉴스 아나운서',
+      'msg.tcNoKey': '타입캐스트 키가 없어 기기 기본 음성으로 방송합니다.',
+      'msg.tcCredit': '타입캐스트 무료 크레딧을 다 썼어요 · 기기 음성으로 방송합니다.',
+      'msg.tcQuota': '지금은 타입캐스트 한도에 걸렸어요 · 기기 음성으로 방송합니다.',
+      'msg.tcAuth': '타입캐스트 키가 맞지 않아요 · 기기 음성으로 방송합니다.',
+      'msg.tcNet': 'AI 성우 연결이 안 돼요 · 기기 음성으로 방송합니다.',
+      'msg.tcFail': 'AI 성우 음성을 못 만들어요 · 기기 음성으로 방송합니다.',
       'st.on': '서버 연결됨 · 완전 무료', 'st.off': '서버 미연결 · [연결 확인]을 눌러 주세요',
       'option.title': '읽는 속도 · 반복', 'option.rate': '읽는 속도', 'option.rate.aria': '읽는 속도 조절', 'option.presets.aria': '속도 프리셋',
       'option.rate.slow': '0.8x 천천히', 'option.rate.normal': '1.0x 보통', 'option.rate.fast': '1.2x 빠르게',
@@ -1177,7 +1273,7 @@
       'recent.title': '최근 방송문', 'recent.clear': '기록 비우기', 'recent.empty': '만든 방송문이 최근 20개까지 자동으로 쌓입니다.',
       'presets.title': '자주 쓰는 기초 예문', 'presets.load': '불러오기', 'del.aria': '삭제',
       'maker.who': '만든이 <b>김태성</b><span>모든하우스</span>', 'maker.where': '전기 · 시설관리 · 아파트 안내방송 도우미',
-      'foot.note': '이 파일 하나로 동작합니다. 인터넷이 연결되어 있으면 AI가 문구를 만들고, 음성은 Supertonic 무제한(F1~F5 · M1~M5)이나 이 기기에 설치된 음성으로 읽습니다.',
+      'foot.note': '이 파일 하나로 동작합니다. 인터넷이 연결되어 있으면 AI가 문구를 만들고, 음성은 타입캐스트 AI 성우(무료 월 15,000자) · Supertonic 무제한(F1~F5 · M1~M5) · 이 기기에 설치된 음성으로 읽습니다.',
       'sheet.title': 'Gemini API 키 설정', 'sheet.desc': '구글 AI(Gemini)를 부르는 열쇠입니다. 한 번만 넣어 두시면 계속 씁니다.', 'sheet.close': '닫기',
       'key.label': 'API 키', 'key.ph': 'AIza... 로 시작하는 키를 붙여넣으세요', 'key.peek': '보기', 'key.hide': '가리기',
       'key.hint': '붙여넣고 [저장]을 누르면 이 기기의 브라우저에 저장되고, 다음에 열 때도 그대로 남아 있습니다.',
@@ -1270,6 +1366,32 @@
       'voice.localGroup': 'Voices installed on this computer', 'voice.onlineGroup': 'Online high quality (recommended)',
       'voice.unsupported': "This browser doesn't support speech output. Please use the latest Chrome, Edge, or Safari.",
       'voice.refreshed': 'Voice list refreshed.', 'voice.f': 'Female', 'voice.m': 'Male',
+      'voice.card.tc.name': '🎙 Typecast AI Voices (4 announcers)', 'voice.card.tc.desc': 'Natural AI announcers · 15,000 chars free per month',
+      'voice.status.tc': '“{name}” · Typecast AI voice',
+      'voice.status.tcNoKey': 'No Typecast key — broadcasting with the device default voice.',
+      'tc.head': 'Choose AI voice (4 announcers)', 'tc.aria': 'Choose Typecast AI voice',
+      'tc.badge.need': 'Key needed', 'tc.badge.on': 'AI voice ON', 'tc.openKey': 'Add Typecast key',
+      'tc.hint': 'Typecast AI voices read in the standard broadcast tone (normal emotion). The free plan includes up to 15,000 characters per month.',
+      'tc.status.on': '“{name}” selected · Broadcasting with the AI voice.',
+      'tc.status.need': 'Add a key to broadcast with this voice. Until then, the device default voice reads the announcement.',
+      'tc.sec.title': '🎙️ Typecast AI Voices', 'tc.opt': 'Optional',
+      'tc.desc': 'With a key, a more natural AI announcer reads the broadcast. Without one, it reads with the device voice or Supertonic as before.',
+      'tc.label': 'Typecast API key', 'tc.ph': 'Paste your Typecast API key', 'tc.ph.change': 'Paste a new key only when changing it',
+      'tc.note': '🔒 The key is stored only on this phone (browser) and is sent only to the Typecast server to generate voice. The free plan includes up to 15,000 characters per month.',
+      'tc.guide.title': 'Where to get a key', 'tc.guide': 'typecast.ai sign in → Developer (API) menu → copy API key → paste above and tap [Save]',
+      'tc.key.off': 'No key · Using device voice', 'tc.key.on': 'Verified · AI voice ready', 'tc.key.inherited': 'Verified · Imported the key saved in the DaeshinMalhae app',
+      'tc.saved': 'Typecast key saved · AI voice on', 'tc.deleted': 'Typecast key deleted · Broadcasting with the device voice',
+      'tc.empty': 'Paste your Typecast key', 'tc.noKeySaved': 'No saved Typecast key',
+      'tc.voice.seohyeon.name': 'Seohyeon', 'tc.voice.seohyeon.sub': 'Female · Announcer',
+      'tc.voice.kangil.name': 'Kangil', 'tc.voice.kangil.sub': 'Male · Announcer',
+      'tc.voice.seungjae.name': 'Seungjae', 'tc.voice.seungjae.sub': 'Male · News announcer',
+      'tc.voice.jinhee.name': 'Jinhee', 'tc.voice.jinhee.sub': 'Female · News announcer',
+      'msg.tcNoKey': 'No Typecast key — broadcasting with the device default voice.',
+      'msg.tcCredit': 'All free Typecast credits are used · Broadcasting with the device voice.',
+      'msg.tcQuota': 'Typecast rate limit reached · Broadcasting with the device voice.',
+      'msg.tcAuth': 'The Typecast key is not valid · Broadcasting with the device voice.',
+      'msg.tcNet': 'Cannot reach the AI voice service · Broadcasting with the device voice.',
+      'msg.tcFail': 'Could not create the AI voice audio · Broadcasting with the device voice.',
       'st.on': 'server connected · completely free', 'st.off': 'server not connected · tap [Check connection]',
       'option.title': 'Speed · Repeat', 'option.rate': 'Reading speed', 'option.rate.aria': 'Adjust reading speed', 'option.presets.aria': 'Speed presets',
       'option.rate.slow': '0.8x Slow', 'option.rate.normal': '1.0x Normal', 'option.rate.fast': '1.2x Fast',
@@ -1280,7 +1402,7 @@
       'recent.title': 'Recent scripts', 'recent.clear': 'Clear history', 'recent.empty': 'The last 20 scripts you create are saved here automatically.',
       'presets.title': 'Common presets', 'presets.load': 'Load', 'del.aria': 'Delete',
       'maker.who': 'Made by <b>김태성</b><span>모든하우스</span>', 'maker.where': 'Electrical · Facility management · Apartment broadcast assistant',
-      'foot.note': 'Everything works in this single file. With an internet connection, AI writes the script, and the voice reads it using Supertonic Unlimited (F1–F5 · M1–M5) or the voices installed on this device.',
+      'foot.note': 'Everything works in this single file. With an internet connection, AI writes the script, and the voice reads it using Typecast AI voices (15,000 characters free per month), Supertonic Unlimited (F1–F5 · M1–M5), or the voices installed on this device.',
       'sheet.title': 'Gemini API Key Settings', 'sheet.desc': 'This is the key that lets the app call Google AI (Gemini). Enter it once and it stays saved.', 'sheet.close': 'Close',
       'key.label': 'API key', 'key.ph': 'Paste the key that starts with AIza...', 'key.peek': 'Show', 'key.hide': 'Hide',
       'key.hint': 'Paste it and tap [Save]; it is stored in this device browser and stays for next time.',
@@ -1373,6 +1495,32 @@
       'voice.localGroup': 'このパソコンにインストールされた音声', 'voice.onlineGroup': 'オンライン高音質（おすすめ）',
       'voice.unsupported': 'このブラウザは音声出力に対応していません。最新の Chrome・Edge・Safari をお使いください。',
       'voice.refreshed': '音声リストを更新しました。', 'voice.f': '女性', 'voice.m': '男性',
+      'voice.card.tc.name': '🎙 タイプキャスト AI 音声（アナウンサー4種）', 'voice.card.tc.desc': '自然な AI アナウンサー・無料 月15,000文字',
+      'voice.status.tc': '「{name}」・タイプキャスト AI 音声',
+      'voice.status.tcNoKey': 'タイプキャストのキーがないため、端末の標準音声で放送します。',
+      'tc.head': 'AI 音声の選択（アナウンサー4種）', 'tc.aria': 'タイプキャスト AI 音声の選択',
+      'tc.badge.need': 'キーが必要', 'tc.badge.on': 'AI 音声 ON', 'tc.openKey': 'タイプキャストのキーを入力',
+      'tc.hint': 'タイプキャスト AI 音声は放送用の標準トーン（感情：普通）で読み上げます。無料プランは1か月15,000文字まで使えます。',
+      'tc.status.on': '「{name}」を選択中・AI 音声で放送します。',
+      'tc.status.need': 'キーを入れるとこの声で放送できます。今は端末の標準音声で放送します。',
+      'tc.sec.title': '🎙️ タイプキャスト AI 音声', 'tc.opt': '任意',
+      'tc.desc': 'キーを入れると、より自然な AI 音声で放送を読み上げます。ない場合は今までどおり端末の音声・Supertonic で読み上げます。',
+      'tc.label': 'タイプキャスト API キー', 'tc.ph': 'タイプキャスト API キーを貼り付けてください', 'tc.ph.change': '変更するときだけ新しいキーを貼り付けてください',
+      'tc.note': '🔒 キーはこの端末（ブラウザ）にのみ保存され、音声を作るときにタイプキャストのサーバーにのみ送信されます。無料プランは1か月15,000文字まで使えます。',
+      'tc.guide.title': 'キーの入手先', 'tc.guide': 'typecast.ai にログイン → 開発者（API）メニュー → API キーをコピー → 上の欄に貼り付けて［保存］',
+      'tc.key.off': 'キーなし · 端末の音声を使用', 'tc.key.on': '認証済み · AI 音声が使えます', 'tc.key.inherited': '認証済み・隣のアプリ「DaeshinMalhae」に保存されたキーを引き継ぎました',
+      'tc.saved': 'タイプキャストのキーを保存しました・AI 音声 ON', 'tc.deleted': 'タイプキャストのキーを削除しました・端末の音声で放送します',
+      'tc.empty': 'タイプキャストのキーを貼り付けてください', 'tc.noKeySaved': '保存されたタイプキャストのキーがありません',
+      'tc.voice.seohyeon.name': 'ソヒョン', 'tc.voice.seohyeon.sub': '女性・アナウンサー',
+      'tc.voice.kangil.name': 'カンイル', 'tc.voice.kangil.sub': '男性・アナウンサー',
+      'tc.voice.seungjae.name': 'スンジェ', 'tc.voice.seungjae.sub': '男性・ニュースアナ',
+      'tc.voice.jinhee.name': 'ジンヒ', 'tc.voice.jinhee.sub': '女性・ニュースアナ',
+      'msg.tcNoKey': 'タイプキャストのキーがないため、端末の標準音声で放送します。',
+      'msg.tcCredit': 'タイプキャストの無料クレジットを使い切りました・端末の音声で放送します。',
+      'msg.tcQuota': 'タイプキャストの上限に達しました・端末の音声で放送します。',
+      'msg.tcAuth': 'タイプキャストのキーが一致しません・端末の音声で放送します。',
+      'msg.tcNet': 'AI 音声サービスに接続できません・端末の音声で放送します。',
+      'msg.tcFail': 'AI 音声を作成できません・端末の音声で放送します。',
       'st.on': 'サーバー接続済み・完全無料', 'st.off': 'サーバー未接続・［接続確認］を押してください',
       'option.title': '読み上げ速度・繰り返し', 'option.rate': '読み上げ速度', 'option.rate.aria': '読み上げ速度の調整', 'option.presets.aria': '速度プリセット',
       'option.rate.slow': '0.8x ゆっくり', 'option.rate.normal': '1.0x ふつう', 'option.rate.fast': '1.2x はやく',
@@ -1383,7 +1531,7 @@
       'recent.title': '最近の放送文', 'recent.clear': '履歴を消去', 'recent.empty': '作成した放送文が最新20件まで自動で記録されます。',
       'presets.title': 'よく使う基本例文', 'presets.load': '呼び出す', 'del.aria': '削除',
       'maker.who': '制作 <b>김태성</b><span>모든하우스</span>', 'maker.where': '電気・施設管理・マンション館内放送アシスタント',
-      'foot.note': 'このファイルひとつで動作します。インターネットに接続していれば AI が文面を作成し、音声は Supertonic 無制限（F1〜F5・M1〜M5）またはこの端末に入っている音声で読み上げます。',
+      'foot.note': 'このファイルひとつで動作します。インターネットに接続していれば AI が文面を作成し、音声はタイプキャスト AI 音声（無料 月15,000文字）・Supertonic 無制限（F1〜F5・M1〜M5）・この端末に入っている音声で読み上げます。',
       'sheet.title': 'Gemini API キーの設定', 'sheet.desc': 'Google AI（Gemini）を呼び出すための鍵です。一度入力すればずっと使えます。', 'sheet.close': '閉じる',
       'key.label': 'API キー', 'key.ph': 'AIza... で始まるキーを貼り付けてください', 'key.peek': '表示', 'key.hide': '隠す',
       'key.hint': '貼り付けて［保存］を押すと、この端末のブラウザに保存され、次回開いたときも残ります。',
@@ -1476,6 +1624,32 @@
       'voice.localGroup': '本机已安装的语音', 'voice.onlineGroup': '在线高音质（推荐）',
       'voice.unsupported': '此浏览器不支持语音输出，请使用最新版 Chrome、Edge 或 Safari。',
       'voice.refreshed': '已刷新语音列表。', 'voice.f': '女声', 'voice.m': '男声',
+      'voice.card.tc.name': '🎙 Typecast AI 配音（4位播音员）', 'voice.card.tc.desc': '自然的 AI 播音员 · 免费每月 15,000 字',
+      'voice.status.tc': '“{name}” · Typecast AI 配音',
+      'voice.status.tcNoKey': '没有 Typecast 密钥，将使用设备默认语音播放。',
+      'tc.head': '选择 AI 配音（4位播音员）', 'tc.aria': '选择 Typecast AI 配音',
+      'tc.badge.need': '需要密钥', 'tc.badge.on': 'AI 配音 开', 'tc.openKey': '添加 Typecast 密钥',
+      'tc.hint': 'Typecast AI 配音会用广播标准语气（情感：普通）朗读。免费套餐每月可用 15,000 字。',
+      'tc.status.on': '已选择“{name}” · 将用 AI 配音播放。',
+      'tc.status.need': '添加密钥后即可用此声音播放。现在使用设备默认语音播放。',
+      'tc.sec.title': '🎙️ Typecast AI 配音', 'tc.opt': '可选',
+      'tc.desc': '添加密钥后，会用更自然的 AI 配音朗读广播。没有密钥时，仍使用设备语音或 Supertonic 朗读。',
+      'tc.label': 'Typecast API 密钥', 'tc.ph': '请粘贴 Typecast API 密钥', 'tc.ph.change': '仅在更换时粘贴新密钥',
+      'tc.note': '🔒 密钥只保存在本机（浏览器），仅在生成语音时发送到 Typecast 服务器。免费套餐每月可用 15,000 字。',
+      'tc.guide.title': '获取密钥', 'tc.guide': '登录 typecast.ai → 开发者（API）菜单 → 复制 API 密钥 → 粘贴到上方并点击[保存]',
+      'tc.key.off': '无密钥 · 使用设备语音', 'tc.key.on': '已认证 · 可使用 AI 配音', 'tc.key.inherited': '已认证 · 已沿用同站应用「DaeshinMalhae」保存的密钥',
+      'tc.saved': '已保存 Typecast 密钥 · AI 配音已开启', 'tc.deleted': '已删除 Typecast 密钥 · 将使用设备语音播放',
+      'tc.empty': '请粘贴 Typecast 密钥', 'tc.noKeySaved': '没有已保存的 Typecast 密钥',
+      'tc.voice.seohyeon.name': '瑞贤', 'tc.voice.seohyeon.sub': '女 · 播音员',
+      'tc.voice.kangil.name': '康一', 'tc.voice.kangil.sub': '男 · 播音员',
+      'tc.voice.seungjae.name': '承宰', 'tc.voice.seungjae.sub': '男 · 新闻播音员',
+      'tc.voice.jinhee.name': '真熙', 'tc.voice.jinhee.sub': '女 · 新闻播音员',
+      'msg.tcNoKey': '没有 Typecast 密钥，将使用设备默认语音播放。',
+      'msg.tcCredit': 'Typecast 免费额度已用完 · 将使用设备语音播放。',
+      'msg.tcQuota': '已达到 Typecast 限额 · 将使用设备语音播放。',
+      'msg.tcAuth': 'Typecast 密钥不正确 · 将使用设备语音播放。',
+      'msg.tcNet': '无法连接 AI 配音服务 · 将使用设备语音播放。',
+      'msg.tcFail': '无法生成 AI 配音 · 将使用设备语音播放。',
       'st.on': '服务器已连接 · 完全免费', 'st.off': '服务器未连接 · 请点击[检查连接]',
       'option.title': '语速 · 循环', 'option.rate': '语速', 'option.rate.aria': '调整语速', 'option.presets.aria': '语速预设',
       'option.rate.slow': '0.8x 慢速', 'option.rate.normal': '1.0x 正常', 'option.rate.fast': '1.2x 快速',
@@ -1486,7 +1660,7 @@
       'recent.title': '最近的广播稿', 'recent.clear': '清空记录', 'recent.empty': '生成的广播稿最多自动保留最近 20 条。',
       'presets.title': '常用基础例文', 'presets.load': '载入', 'del.aria': '删除',
       'maker.who': '制作 <b>김태성</b><span>모든하우스</span>', 'maker.where': '电气 · 设施管理 · 公寓广播助手',
-      'foot.note': '只需这一个文件即可使用。联网时由 AI 生成广播稿，语音则通过 Supertonic 无限量（F1～F5 · M1～M5）或本设备已安装的语音朗读。',
+      'foot.note': '只需这一个文件即可使用。联网时由 AI 生成广播稿，语音则通过 Typecast AI 配音（免费每月 15,000 字）、Supertonic 无限量（F1～F5 · M1～M5）或本设备已安装的语音朗读。',
       'sheet.title': '设置 Gemini API 密钥', 'sheet.desc': '这是调用 Google AI（Gemini）的密钥。输入一次即可长期使用。', 'sheet.close': '关闭',
       'key.label': 'API 密钥', 'key.ph': '请粘贴以 AIza... 开头的密钥', 'key.peek': '显示', 'key.hide': '隐藏',
       'key.hint': '粘贴后点击[保存]，将保存在本设备的浏览器中，下次打开时仍会保留。',
@@ -2507,6 +2681,7 @@
     'readyBanner', 'readyClip', 'aiVoiceGrid', 'deviceVoiceRow', 'voiceSelect', 'voiceRefreshBtn', 'voiceStatus', 'statusPill', 'statusText',
     'nowReading', 'playBtn', 'playLabel', 'pauseBtn', 'pauseLabel', 'stopBtn', 'rateSlider', 'rateValue',
     'repeatHint', 'superPanel', 'superBadge', 'superLangNote', 'stSpeakerGrid', 'stUrlInput', 'stCheckBtn', 'stStatus',
+    'tcPanel', 'tcBadge', 'tcBadgeText', 'tcVoiceGrid', 'tcKeyBtn', 'tcStatus', 'tcSection', 'tcKeyState', 'tcKeyInput', 'tcKeyPeek', 'tcKeySave', 'tcKeyDelete',
     'keyBtn', 'keyBtnText', 'alertBox', 'alertMsg', 'keySheet', 'keySheetClose', 'keyState', 'keyStateText',
     'keyInput', 'peekBtn', 'keySaveBtn', 'keyTestBtn', 'keyDeleteBtn', 'keyTestResult', 'modelSelect',
     'modelListBtn', 'modelHint', 'toast'];
@@ -2524,6 +2699,7 @@
     superChecked: false,
     superBadgeKind: 'warn',
     voiceAuto: true,
+    tcInherited: false,
     model: 'auto',
     tab: 'tab1',
     status: { kind: 'idle', key: 'status.idle' }
@@ -2531,11 +2707,11 @@
   var toastTimer = 0;
   var voicePollTimer = 0;
 
-  /* ---------- 목소리 선택 (한도 없는 2종: Supertonic 무제한 · 기기 음성) ---------- */
-  /* 저장된 값이 Supertonic/기기 음성이 아니면(예전 AI 보이스 값 포함) 빈 값으로 돌려준다 */
+  /* ---------- 목소리 선택 (원하는 대로: 타입캐스트 AI 성우 · Supertonic 무제한 · 기기 음성) ---------- */
+  /* 저장된 값이 알 수 없는 값(예전 AI 보이스 값 포함)이면 빈 값으로 돌려준다 */
   function storedVoice() {
     var v = trim(lsGet(LS.aiVoice));
-    return (v === VOICE_SUPER || v === VOICE_DEVICE) ? v : '';
+    return (v === VOICE_SUPER || v === VOICE_DEVICE || v === VOICE_TYPECAST) ? v : '';
   }
 
   function currentVoice() {
@@ -2545,6 +2721,42 @@
   /* Supertonic 무제한(F1~F5 · M1~M5) 음성인지 */
   function isSuperVoice() {
     return currentVoice() === VOICE_SUPER;
+  }
+
+  /* 타입캐스트 AI 성우인지 */
+  function isTypecastVoice() {
+    return currentVoice() === VOICE_TYPECAST;
+  }
+
+  function tcVoiceById(id) {
+    for (var i = 0; i < TC_VOICES.length; i++) {
+      if (TC_VOICES[i].id === id) return TC_VOICES[i];
+    }
+    return null;
+  }
+
+  function currentTcVoice() {
+    var s = trim(lsGet(LS.tcVoice));
+    return tcVoiceById(s) ? s : TC_DEFAULT_VOICE;
+  }
+
+  function tcVoiceName(id) {
+    var v = tcVoiceById(id) || tcVoiceById(TC_DEFAULT_VOICE);
+    return t('tc.voice.' + v.id + '.name') + ' · ' + t('tc.voice.' + v.id + '.sub');
+  }
+
+  function getTcKey() { return trim(lsGet(LS.tcKey)); }
+
+  /* 대신말해(같은 오리진)에 저장된 타입캐스트 키를 자체 키가 없을 때 한 번만 그대로 가져온다.
+     사용자가 이 앱에서 지우면 LS.tcInherited에 그대로 표시가 남아 다시 가져오지 않는다. */
+  function adoptInheritedTcKey() {
+    if (getTcKey()) return false;
+    var inh = trim(lsGet(LS.tcInherit));
+    if (!inh) return false;
+    if (lsGet(LS.tcInherited) === inh) return false;
+    lsSet(LS.tcKey, inh);
+    lsSet(LS.tcInherited, inh);
+    return true;
   }
 
   function stSpeakerById(id) {
@@ -2612,8 +2824,57 @@
       el.aiVoiceGrid.appendChild(b);
     }
 
+    addCard(VOICE_TYPECAST, t('voice.card.tc.name'), t('voice.card.tc.desc'));
     addCard(VOICE_SUPER, t('voice.card.super.name'), t('voice.card.super.desc'));
     addCard(VOICE_DEVICE, t('voice.card.device.name'), t('voice.card.device.desc'));
+  }
+
+  /* 타입캐스트 아나운서 보이스 4종 */
+  function renderTcVoices() {
+    if (!el.tcVoiceGrid) return;
+    var cur = currentTcVoice();
+    el.tcVoiceGrid.innerHTML = '';
+    for (var i = 0; i < TC_VOICES.length; i++) {
+      var v = TC_VOICES[i];
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tcv-btn' + (v.id === cur ? ' is-on' : '');
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', v.id === cur ? 'true' : 'false');
+      b.setAttribute('data-tcvoice', v.id);
+      var n = document.createElement('span');
+      n.className = 'tcv-name';
+      n.textContent = t('tc.voice.' + v.id + '.name');
+      var s = document.createElement('span');
+      s.className = 'tcv-sub';
+      s.textContent = t('tc.voice.' + v.id + '.sub');
+      b.appendChild(n);
+      b.appendChild(s);
+      el.tcVoiceGrid.appendChild(b);
+    }
+  }
+
+  /* 타입캐스트 키·보이스 상태 표시 (목소리 카드 패널 + 설정 시트) */
+  function updateTcUI() {
+    var ok = !!getTcKey();
+    if (el.tcKeyState) {
+      el.tcKeyState.textContent = ok ? (state.tcInherited ? t('tc.key.inherited') : t('tc.key.on')) : t('tc.key.off');
+      el.tcKeyState.className = 'tc-badge ' + (ok ? 'tc-badge--on' : 'tc-badge--off');
+    }
+    if (el.tcBadgeText) el.tcBadgeText.textContent = ok ? t('tc.badge.on') : t('tc.badge.need');
+    if (el.tcBadge) el.tcBadge.className = ok ? 'badge ok' : 'badge warn';
+    if (el.tcKeyInput) el.tcKeyInput.placeholder = ok ? t('tc.ph.change') : t('tc.ph');
+    if (el.tcKeyDelete) el.tcKeyDelete.hidden = !ok;
+    if (el.tcKeyPeek) el.tcKeyPeek.textContent = (el.tcKeyInput && el.tcKeyInput.type !== 'password') ? t('key.hide') : t('key.peek');
+    if (el.tcStatus) {
+      if (ok) {
+        el.tcStatus.textContent = t('tc.status.on', { name: tcVoiceName(currentTcVoice()) });
+        el.tcStatus.className = 'voice-status is-hi';
+      } else {
+        el.tcStatus.textContent = t('tc.status.need');
+        el.tcStatus.className = 'voice-status is-warn';
+      }
+    }
   }
 
   /* Supertonic이 현재 언어를 지원하지 않을 때(중국어) 안내문을 보여 준다 */
@@ -2624,11 +2885,13 @@
     el.superLangNote.textContent = show ? t('voice.super.zhNote') : '';
   }
 
-  /* 목소리 선택에 따라 기기 음성 선택줄·Supertonic 패널을 보이거나 숨긴다 */
+  /* 목소리 선택에 따라 기기 음성 선택줄·Supertonic 패널·타입캐스트 패널을 보이거나 숨긴다 */
   function syncVoiceUI() {
     if (el.deviceVoiceRow) el.deviceVoiceRow.hidden = currentVoice() !== VOICE_DEVICE;
     if (el.superPanel) el.superPanel.hidden = !isSuperVoice();
+    if (el.tcPanel) el.tcPanel.hidden = !isTypecastVoice();
     syncSuperLangNote();
+    updateTcUI();
     updateVoiceStatus();
   }
 
@@ -2735,6 +2998,18 @@
     el.keyInput.value = '';
     el.keyTestResult.hidden = true;
     el.keyTestResult.textContent = '';
+    if (el.tcKeyInput) {
+      el.tcKeyInput.value = '';
+      el.tcKeyInput.type = 'password';
+    }
+    if (el.tcKeyPeek) {
+      el.tcKeyPeek.textContent = t('key.peek');
+      el.tcKeyPeek.setAttribute('aria-pressed', 'false');
+    }
+    if (el.keySheet) {
+      var sc = el.keySheet.querySelector('.sheet');
+      if (sc) sc.scrollTop = 0;
+    }
     if (message) {
       el.keyTestResult.hidden = false;
       el.keyTestResult.textContent = message;
@@ -2750,6 +3025,14 @@
     el.keyInput.type = 'password';
     el.peekBtn.textContent = t('key.peek');
     el.peekBtn.setAttribute('aria-pressed', 'false');
+    if (el.tcKeyInput) {
+      el.tcKeyInput.value = '';
+      el.tcKeyInput.type = 'password';
+    }
+    if (el.tcKeyPeek) {
+      el.tcKeyPeek.textContent = t('key.peek');
+      el.tcKeyPeek.setAttribute('aria-pressed', 'false');
+    }
   }
 
   function showKeyResult(text, isError) {
@@ -3174,6 +3457,16 @@
   }
 
   function updateVoiceStatus() {
+    if (isTypecastVoice()) {
+      if (!getTcKey()) {
+        el.voiceStatus.textContent = t('voice.status.tcNoKey');
+        el.voiceStatus.className = 'voice-status is-warn';
+      } else {
+        el.voiceStatus.textContent = t('voice.status.tc', { name: tcVoiceName(currentTcVoice()) });
+        el.voiceStatus.className = 'voice-status is-hi';
+      }
+      return;
+    }
     if (isSuperVoice()) {
       var sp = currentStSpeaker();
       if (!LOCALE[currentLang].stSupported) {
@@ -3255,6 +3548,9 @@
     inflight: {},
     superWarned: false,
     superFailed: false,
+    tcActive: false,     // 이번 방송을 타입캐스트 AI 성우로 읽는 중인지
+    tcChunks: [],        // 타입캐스트로 보낸 덩어리(2,000자 이하)
+    tcIndex: 0,
     errors: 0,
     pausedLabel: false
   };
@@ -3338,6 +3634,8 @@
     try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) { /* 무시 */ }
     stopSuperAudio();
     revokeSuperUrls();
+    tcStopSound();
+    speech.tcActive = false;
     setButtons(false);
     el.pauseLabel.textContent = t('btn.pause');
     setNowReading('');
@@ -3352,11 +3650,13 @@
       speech.timer = setTimeout(function () {
         if (session !== speech.session) return;
         speech.index = 0;
+        speech.tcIndex = 0;
         readNext(session);
       }, 1400);
       return;
     }
     speech.state = 'idle';
+    speech.tcActive = false;
     setButtons(false);
     setStatus('ended', 'status.ended');
     setNowReading('');
@@ -3364,6 +3664,7 @@
 
   function readNext(session) {
     if (session !== speech.session) return;
+    if (speech.tcActive) { readTypecast(session); return; }
     if (speech.index >= speech.sentences.length) { finishReading(session); return; }
     var i = speech.index;
     setNowReading(speech.sentences[i], i, speech.sentences.length);
@@ -3502,6 +3803,294 @@
     });
   }
 
+  /* --- 타입캐스트 AI 성우 (TTS) — 서버에서 wav를 받아 재생, 실패하면 기기 음성으로 폴백 --- */
+  var tc = {
+    cache: {},        // lang|voiceId|text → {status, promise, arrayBuffer, audioBuffer, blobUrl, error}
+    cacheOrder: [],
+    ac: null,         // AudioContext (아이폰은 탭 안에서 resume 해 둬야 소리가 남)
+    srcNode: null,
+    audioEl: null
+  };
+
+  function tcCacheKey(text, voiceId, langCode) {
+    return String(langCode) + '\u241f' + String(voiceId) + '\u241f' + String(text);
+  }
+
+  function tcHttpErr(status, txt) {
+    var msg = '';
+    try {
+      var j = JSON.parse(txt || '{}');
+      msg = (j && (j.message || (j.error && j.error.message) || j.detail)) || '';
+    } catch (e) { msg = String(txt || '').slice(0, 200); }
+    if (status === 401 || status === 403) return makeErr('tcauth', { status: status, message: msg });
+    if (status === 402) return makeErr('tccredit', { status: status, message: msg });
+    if (status === 429) return makeErr('tcquota', { status: status, message: msg });
+    if (status >= 500) return makeErr('tcbusy', { status: status, message: msg });
+    return makeErr('tchttp', { status: status, message: msg });
+  }
+
+  function tcToastErr(err) {
+    var kind = err && err.kind;
+    if (kind === 'tccredit') toast(t('msg.tcCredit'));
+    else if (kind === 'tcquota') toast(t('msg.tcQuota'));
+    else if (kind === 'tcauth') toast(t('msg.tcAuth'));
+    else if (kind === 'timeout' || kind === 'network') toast(t('msg.tcNet'));
+    else toast(t('msg.tcFail'));
+  }
+
+  function tcClearCache() {
+    for (var k in tc.cache) {
+      if (!Object.prototype.hasOwnProperty.call(tc.cache, k)) continue;
+      var r = tc.cache[k];
+      if (r && r.blobUrl) { try { URL.revokeObjectURL(r.blobUrl); } catch (e) { /* 무시 */ } }
+    }
+    tc.cache = {};
+    tc.cacheOrder = [];
+  }
+
+  /* 같은 언어·보이스·문장이면 받아 둔 wav를 다시 쓴다 (무료 크레딧 아끼기, 메모리 캐시 최대 24개) */
+  function tcFetch(text, voiceId) {
+    var langCode = TC_LANG[currentLang] || 'kor';
+    var key = tcCacheKey(text, voiceId, langCode);
+    if (tc.cache[key]) return tc.cache[key];
+    var apiKey = getTcKey();
+    var rec = { key: key, text: text, voiceId: voiceId, lang: langCode, status: 'pending',
+      promise: null, arrayBuffer: null, audioBuffer: null, blobUrl: '', error: null };
+    if (!apiKey) { rec.status = 'error'; rec.error = makeErr('nokey'); return rec; }
+    tc.cache[key] = rec;
+    tc.cacheOrder.push(key);
+    while (tc.cacheOrder.length > 24) {
+      var old = tc.cacheOrder.shift();
+      if (old === key) continue;
+      var recOld = tc.cache[old];
+      if (recOld) {
+        if (recOld.blobUrl) { try { URL.revokeObjectURL(recOld.blobUrl); } catch (e) { /* 무시 */ } }
+        try { delete tc.cache[old]; } catch (e) { tc.cache[old] = null; }
+      }
+    }
+    var body = {
+      voice_id: voiceId,
+      text: text,
+      model: TC_MODEL,
+      language: langCode,
+      prompt: { emotion_type: 'preset', emotion_preset: 'normal', emotion_intensity: 1.0 },
+      output: { audio_format: 'wav' }
+    };
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = null;
+    var opts = { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-API-KEY': apiKey }, body: JSON.stringify(body) };
+    if (ctrl) {
+      opts.signal = ctrl.signal;
+      timer = setTimeout(function () { try { ctrl.abort(); } catch (e) { /* 무시 */ } }, TC_TIMEOUT_MS);
+    }
+    rec.promise = fetch(TC_TTS_URL, opts).then(function (res) {
+      if (timer) clearTimeout(timer);
+      if (!res || !res.ok) {
+        return (res && res.text ? res.text() : Promise.resolve('')).then(function (txt) {
+          throw tcHttpErr(res && res.status ? res.status : 0, txt);
+        }, function () { throw tcHttpErr(res && res.status ? res.status : 0, ''); });
+      }
+      return res.arrayBuffer().then(function (buf) {
+        if (!buf || buf.byteLength < 44) throw makeErr('tcempty', { status: res.status || 0 });
+        rec.arrayBuffer = buf;
+        try { rec.blobUrl = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })); } catch (e) { /* 무시 */ }
+        rec.status = 'ready';
+        return rec;
+      });
+    }, function (err) {
+      if (timer) clearTimeout(timer);
+      if (err && err.name === 'AbortError') throw makeErr('timeout');
+      throw makeErr('network', { message: err && err.message ? err.message : '' });
+    }).catch(function (err) {
+      rec.status = 'error';
+      rec.error = (err && err.kind) ? err : makeErr('tchttp', { message: String(err) });
+      if (tc.cache[key] === rec) { try { delete tc.cache[key]; } catch (e) { tc.cache[key] = null; } }
+      throw rec.error;
+    });
+    return rec;
+  }
+
+  function tcAudioCtor() { return window.AudioContext || window.webkitAudioContext || null; }
+
+  function tcEnsureAc() {
+    if (tc.ac) return tc.ac;
+    var Ctor = tcAudioCtor();
+    if (!Ctor) return null;
+    try { tc.ac = new Ctor(); } catch (e) { tc.ac = null; }
+    return tc.ac;
+  }
+
+  /* 반드시 사용자 탭(클릭 핸들러) 안에서 동기적으로 불러야 아이폰 사파리에서 소리가 난다 */
+  function tcUnlockAudio() {
+    var ac = tcEnsureAc();
+    if (!ac) return;
+    try {
+      if (ac.state === 'suspended' && typeof ac.resume === 'function') {
+        var pr = ac.resume();
+        if (pr && typeof pr.catch === 'function') pr.catch(function () { /* 무시 */ });
+      }
+    } catch (e) { /* 무시 */ }
+  }
+
+  function tcDecode(rec) {
+    if (rec.audioBuffer) return Promise.resolve(rec.audioBuffer);
+    if (rec.decoded) return rec.decoded;
+    var ac = tcEnsureAc();
+    if (!ac || typeof ac.decodeAudioData !== 'function' || !rec.arrayBuffer) {
+      return Promise.reject(makeErr('tcdecode'));
+    }
+    var copy = rec.arrayBuffer.slice(0);
+    rec.decoded = new Promise(function (resolve, reject) {
+      var done = false;
+      function ok(buf) { if (done) return; done = true; rec.audioBuffer = buf; resolve(buf); }
+      function fail(e) { if (done) return; done = true; rec.decoded = null; reject(makeErr('tcdecode', { message: e && e.message ? e.message : '' })); }
+      try {
+        var r = ac.decodeAudioData(copy, ok, fail);
+        if (r && typeof r.then === 'function') r.then(ok, fail);
+      } catch (e) { fail(e); }
+    });
+    return rec.decoded;
+  }
+
+  function tcStopSound() {
+    if (tc.srcNode) {
+      var s = tc.srcNode;
+      tc.srcNode = null;
+      try { s.onended = null; } catch (e) { /* 무시 */ }
+      try { s.stop(); } catch (e) { /* 무시 */ }
+      try { s.disconnect(); } catch (e) { /* 무시 */ }
+    }
+    if (tc.audioEl) {
+      var a = tc.audioEl;
+      tc.audioEl = null;
+      try { a.onended = null; } catch (e) { /* 무시 */ }
+      try { a.onerror = null; } catch (e) { /* 무시 */ }
+      try { a.pause(); } catch (e) { /* 무시 */ }
+    }
+  }
+
+  /* 타입캐스트는 한 번에 2,000자까지 — 보통 스크립트는 한 덩어리, 길면 문장 경계로 나눈다.
+     startIdx는 폴백 시 이어 읽을 기기 음성 문장 위치다. */
+  function tcBuildChunks(text) {
+    text = trim(text);
+    if (text.length <= TC_MAX_TEXT) return [{ text: text, startIdx: 0 }];
+    var sentences = AB.splitSentences(text, 90);
+    var chunks = [];
+    var cur = '';
+    var start = 0;
+    for (var i = 0; i < sentences.length; i++) {
+      var s = sentences[i];
+      if (s.length > TC_MAX_TEXT) {
+        if (cur) { chunks.push({ text: cur, startIdx: start }); cur = ''; }
+        for (var p = 0; p < s.length; p += TC_MAX_TEXT) chunks.push({ text: s.slice(p, p + TC_MAX_TEXT), startIdx: i });
+        start = i + 1;
+        continue;
+      }
+      var next = cur ? (cur + '\n' + s) : s;
+      if (cur && next.length > TC_MAX_TEXT) { chunks.push({ text: cur, startIdx: start }); cur = s; start = i; }
+      else { cur = next; }
+    }
+    if (cur) chunks.push({ text: cur, startIdx: start });
+    return chunks;
+  }
+
+  /* 타입캐스트가 실패하면 이번 방송은 기기 음성으로 이어서 읽고 짧게 안내한다 */
+  function tcFallback(session, chunk, err) {
+    if (session !== speech.session) return;
+    speech.tcActive = false;
+    speech.index = (chunk && chunk.startIdx) ? chunk.startIdx : 0;
+    tcToastErr(err);
+    readNext(session);
+  }
+
+  function readTypecast(session) {
+    if (session !== speech.session) return;
+    if (speech.tcIndex >= speech.tcChunks.length) { finishReading(session); return; }
+    var chunk = speech.tcChunks[speech.tcIndex];
+    var idx = speech.tcIndex;
+    var preview = chunk.text.length > 90 ? chunk.text.slice(0, 90) + '…' : chunk.text;
+    setNowReading(preview, idx, speech.tcChunks.length > 1 ? speech.tcChunks.length : 0);
+    var voice = tcVoiceById(currentTcVoice()) || tcVoiceById(TC_DEFAULT_VOICE);
+    var rec = tcFetch(chunk.text, voice.voiceId);
+    if (!rec.promise) { tcFallback(session, chunk, rec.error); return; }
+    rec.promise.then(function (r) {
+      if (session !== speech.session) return;
+      tcPlayRec(session, r, chunk, idx);
+    }, function (err) {
+      if (session !== speech.session) return;
+      tcFallback(session, chunk, err);
+    });
+  }
+
+  function tcPlayRec(session, rec, chunk, idx) {
+    if (session !== speech.session) return;
+    var ac = tcEnsureAc();
+    function next() {
+      if (session !== speech.session) return;
+      speech.tcIndex = idx + 1;
+      readNext(session);
+    }
+    function viaAudioEl() {
+      if (!rec.blobUrl) { tcFallback(session, chunk, makeErr('tcdecode')); return; }
+      var a;
+      try { a = new Audio(rec.blobUrl); } catch (e) { a = null; }
+      if (!a) { tcFallback(session, chunk, makeErr('tcdecode')); return; }
+      tc.audioEl = a;
+      try { a.playbackRate = clamp(state.rate, 0.5, 2); } catch (e) { /* 무시 */ }
+      a.onended = function () {
+        if (tc.audioEl !== a) return;
+        tc.audioEl = null;
+        next();
+      };
+      a.onerror = function () {
+        if (tc.audioEl !== a) return;
+        tc.audioEl = null;
+        tcFallback(session, chunk, makeErr('tcplay'));
+      };
+      if (speech.state !== 'paused') setStatus('playing', 'status.playing');
+      var pr = a.play();
+      if (pr && typeof pr.catch === 'function') {
+        pr.catch(function () {
+          if (tc.audioEl !== a) return;
+          tc.audioEl = null;
+          tcFallback(session, chunk, makeErr('tcplay'));
+        });
+      }
+    }
+    if (ac && typeof ac.decodeAudioData === 'function') {
+      tcDecode(rec).then(function (buf) {
+        if (session !== speech.session) return;
+        var src;
+        try {
+          src = ac.createBufferSource();
+          src.buffer = buf;
+          src.connect(ac.destination);
+        } catch (e) { viaAudioEl(); return; }
+        try { src.playbackRate.value = clamp(state.rate, 0.5, 2); } catch (e) { /* 무시 */ }
+        tc.srcNode = src;
+        src.onended = function () {
+          if (tc.srcNode !== src) return;
+          tc.srcNode = null;
+          next();
+        };
+        try {
+          if (speech.state !== 'paused' && ac.state === 'suspended' && typeof ac.resume === 'function') {
+            var p2 = ac.resume();
+            if (p2 && typeof p2.catch === 'function') p2.catch(function () { /* 무시 */ });
+          }
+        } catch (e) { /* 무시 */ }
+        try { src.start(0); } catch (e) { tc.srcNode = null; viaAudioEl(); return; }
+        if (speech.state === 'paused') { try { ac.suspend(); } catch (e) { /* 무시 */ } }
+        else setStatus('playing', 'status.playing');
+      }, function () {
+        if (session !== speech.session) return;
+        viaAudioEl();
+      });
+      return;
+    }
+    viaAudioEl();
+  }
+
   function startReading() {
     if (state.generating) {
       toast(t('msg.runningGen'));
@@ -3516,14 +4105,27 @@
     stopReading(true);
     speech.superWarned = false;
     speech.superFailed = false;
-    if (isSuperVoice() && LOCALE[currentLang].stSupported) {
-      unlockAudio();
-      if (!state.superReady) checkServer(true);
-    }
+    speech.tcActive = false;
+    speech.tcChunks = [];
+    speech.tcIndex = 0;
     speech.sentences = AB.splitSentences(text, 90);
     if (!speech.sentences.length) {
       toast(t('msg.noText'));
       return;
+    }
+    /* 타입캐스트 AI 성우: 키가 있을 때만 사용, 없으면 기기 기본 음성으로 안내하고 읽는다 */
+    if (isTypecastVoice()) {
+      if (getTcKey()) {
+        speech.tcActive = true;
+        speech.tcChunks = tcBuildChunks(text);
+        tcUnlockAudio();
+      } else {
+        toast(t('msg.tcNoKey'));
+      }
+    }
+    if (!speech.tcActive && isSuperVoice() && LOCALE[currentLang].stSupported) {
+      unlockAudio();
+      if (!state.superReady) checkServer(true);
     }
     speech.session++;
     var session = speech.session;
@@ -3539,9 +4141,13 @@
     if (speech.state === 'playing') {
       speech.state = 'paused';
       try {
-        if (speech.audio) speech.audio.pause();
+        if (speech.tcActive && tc.ac) {
+          var sp = tc.ac.suspend();
+          if (sp && typeof sp.catch === 'function') sp.catch(function () { /* 무시 */ });
+        } else if (speech.audio) speech.audio.pause();
         else if ('speechSynthesis' in window) window.speechSynthesis.pause();
       } catch (e) { /* 무시 */ }
+      if (speech.tcActive && tc.audioEl) { try { tc.audioEl.pause(); } catch (e) { /* 무시 */ } }
       el.pauseLabel.textContent = t('btn.resume');
       setStatus('paused', 'status.paused');
       return;
@@ -3549,7 +4155,13 @@
     if (speech.state === 'paused') {
       speech.state = 'playing';
       try {
-        if (speech.audio && speech.audio.src) {
+        if (speech.tcActive && tc.ac) {
+          var rs = tc.ac.resume();
+          if (rs && typeof rs.catch === 'function') rs.catch(function () { /* 무시 */ });
+        } else if (speech.tcActive && tc.audioEl) {
+          var pa = tc.audioEl.play();
+          if (pa && typeof pa.catch === 'function') pa.catch(function () { /* 무시 */ });
+        } else if (speech.audio && speech.audio.src) {
           var pr = speech.audio.play();
           if (pr && typeof pr.catch === 'function') pr.catch(function () { /* 무시 */ });
         } else if ('speechSynthesis' in window) {
@@ -3561,6 +4173,7 @@
       var sessionNow = speech.session;
       speech.timer = setTimeout(function () {
         if (sessionNow !== speech.session || speech.state !== 'playing') return;
+        if (speech.tcActive) return;
         if (speech.audio) return;
         if ('speechSynthesis' in window && !window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
           readNext(sessionNow);
@@ -3574,7 +4187,7 @@
   /* Chrome: 탭이 백그라운드로 가면 읽기가 끊기는 경우가 있어 살짝 되살린다 */
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
-    if (speech.state === 'playing' && !speech.audio && 'speechSynthesis' in window) {
+    if (speech.state === 'playing' && !speech.audio && !speech.tcActive && 'speechSynthesis' in window) {
       if (!window.speechSynthesis.paused && !window.speechSynthesis.speaking) {
         if (speech.index < speech.sentences.length) {
           speech.timer = setTimeout(function () { readNext(speech.session); }, 300);
@@ -3677,13 +4290,31 @@
     if (el.stUrlInput) el.stUrlInput.value = base;
     setSuperBadge('warn');
 
-    // 예전에 저장된 AI 보이스(Kore 등) 값은 남기지 않고, 서버 연결 여부에 따라 자동으로 고른다
+    // 예전에 저장된 AI 보이스(Kore 등) 값은 남기지 않고 자동으로 고른다.
+    // 사용자가 직접 고른 적이 없으면(voiceManual 아님) 타입캐스트 키가 있을 때 타입캐스트 AI 성우(서현)가 기본,
+    // 키가 없으면 지금처럼 기기 기본 음성(컴퓨터에서는 서버 연결 시 Supertonic)으로 시작한다.
     var rawVoice = trim(lsGet(LS.aiVoice));
-    state.voiceAuto = !(rawVoice === VOICE_SUPER || rawVoice === VOICE_DEVICE);
-    if (state.voiceAuto) lsSet(LS.aiVoice, VOICE_DEVICE);
+    var validRaw = (rawVoice === VOICE_SUPER || rawVoice === VOICE_DEVICE || rawVoice === VOICE_TYPECAST);
+    var manual = lsGet(LS.voiceManual) === '1';
+    if (manual && validRaw) {
+      state.voiceAuto = false;
+      lsSet(LS.aiVoice, rawVoice);
+    } else if (getTcKey()) {
+      state.voiceAuto = false;
+      lsSet(LS.aiVoice, VOICE_TYPECAST);
+      if (!tcVoiceById(trim(lsGet(LS.tcVoice)))) lsSet(LS.tcVoice, TC_DEFAULT_VOICE);
+    } else if (validRaw && rawVoice !== VOICE_TYPECAST) {
+      state.voiceAuto = false;
+      lsSet(LS.aiVoice, rawVoice);
+    } else {
+      state.voiceAuto = true;
+      lsSet(LS.aiVoice, VOICE_DEVICE);
+    }
     if (!stSpeakerById(trim(lsGet(LS.stSpeaker)))) lsSet(LS.stSpeaker, DEFAULT_ST_SPEAKER);
+    if (!tcVoiceById(trim(lsGet(LS.tcVoice)))) lsSet(LS.tcVoice, TC_DEFAULT_VOICE);
     renderVoiceCards();
     renderStSpeakers();
+    renderTcVoices();
     syncVoiceUI();
 
     var model = trim(lsGet(LS.model)) || 'auto';
@@ -3816,6 +4447,8 @@
       if (speech.audio) {
         try { speech.audio.playbackRate = state.rate; } catch (e) { /* 무시 */ }
       }
+      if (tc.srcNode) { try { tc.srcNode.playbackRate.value = state.rate; } catch (e2) { /* 무시 */ } }
+      if (tc.audioEl) { try { tc.audioEl.playbackRate = state.rate; } catch (e3) { /* 무시 */ } }
     });
 
     var presets = document.querySelectorAll('.presets button');
@@ -3831,6 +4464,8 @@
         if (speech.audio) {
           try { speech.audio.playbackRate = state.rate; } catch (e2) { /* 무시 */ }
         }
+        if (tc.srcNode) { try { tc.srcNode.playbackRate.value = state.rate; } catch (e3) { /* 무시 */ } }
+        if (tc.audioEl) { try { tc.audioEl.playbackRate = state.rate; } catch (e4) { /* 무시 */ } }
       });
     }
 
@@ -3854,8 +4489,9 @@
         var btn = e.target && e.target.closest ? e.target.closest('.vtile') : null;
         if (!btn) return;
         var v = btn.getAttribute('data-voice') || '';
-        if (v !== VOICE_SUPER && v !== VOICE_DEVICE) return;
+        if (v !== VOICE_SUPER && v !== VOICE_DEVICE && v !== VOICE_TYPECAST) return;
         state.voiceAuto = false;
+        lsSet(LS.voiceManual, '1');
         lsSet(LS.aiVoice, v);
         renderVoiceCards();
         syncVoiceUI();
@@ -3865,6 +4501,34 @@
           stopReading(true);
           toast(t('msg.voiceChanged'));
         }
+      });
+    }
+
+    if (el.tcVoiceGrid) {
+      el.tcVoiceGrid.addEventListener('click', function (e) {
+        var b = e.target && e.target.closest ? e.target.closest('.tcv-btn') : null;
+        if (!b) return;
+        var id = b.getAttribute('data-tcvoice') || '';
+        if (!tcVoiceById(id)) return;
+        lsSet(LS.tcVoice, id);
+        lsSet(LS.voiceManual, '1');
+        renderTcVoices();
+        updateTcUI();
+        updateVoiceStatus();
+        if (speech.state !== 'idle') {
+          stopReading(true);
+          toast(t('msg.voiceChanged'));
+        }
+      });
+    }
+
+    if (el.tcKeyBtn) {
+      el.tcKeyBtn.addEventListener('click', function () {
+        openKeySheet('');
+        setTimeout(function () {
+          try { el.tcSection.scrollIntoView({ block: 'start' }); } catch (e) { try { el.tcSection.scrollIntoView(); } catch (e2) { /* 무시 */ } }
+          try { el.tcKeyInput.focus(); } catch (e3) { /* 무시 */ }
+        }, 60);
       });
     }
 
@@ -3927,6 +4591,71 @@
       updateKeyUI();
       showKeyResult(t('msg.keyDeleted'), false);
     });
+
+    /* 타입캐스트 AI 성우 키 */
+    if (el.tcKeyPeek) {
+      el.tcKeyPeek.addEventListener('click', function () {
+        var show = el.tcKeyInput.type === 'password';
+        el.tcKeyInput.type = show ? 'text' : 'password';
+        el.tcKeyPeek.textContent = show ? t('key.hide') : t('key.peek');
+        el.tcKeyPeek.setAttribute('aria-pressed', show ? 'true' : 'false');
+      });
+    }
+    if (el.tcKeySave) {
+      el.tcKeySave.addEventListener('click', function () {
+        var v = trim(el.tcKeyInput.value);
+        if (!v) { toast(t('tc.empty')); try { el.tcKeyInput.focus(); } catch (e) { /* 무시 */ } return; }
+        if (speech.state !== 'idle') stopReading(true);
+        lsSet(LS.tcKey, v);
+        // 직접 넣은 키가 대신말해에 있는 키와 같으면 그 표시를 남긴다
+        if (trim(lsGet(LS.tcInherit)) === v) lsSet(LS.tcInherited, v);
+        state.tcInherited = false;
+        el.tcKeyInput.value = '';
+        el.tcKeyInput.type = 'password';
+        if (el.tcKeyPeek) {
+          el.tcKeyPeek.textContent = t('key.peek');
+          el.tcKeyPeek.setAttribute('aria-pressed', 'false');
+        }
+        tcClearCache();
+        // 사용자가 직접 목소리를 고른 적이 없으면 타입캐스트 AI 성우(서현)를 기본으로 켠다
+        if (lsGet(LS.voiceManual) !== '1') {
+          state.voiceAuto = false;
+          lsSet(LS.aiVoice, VOICE_TYPECAST);
+          if (!tcVoiceById(trim(lsGet(LS.tcVoice)))) lsSet(LS.tcVoice, TC_DEFAULT_VOICE);
+        }
+        renderVoiceCards();
+        renderTcVoices();
+        syncVoiceUI();
+        toast(t('tc.saved'));
+      });
+    }
+    if (el.tcKeyDelete) {
+      el.tcKeyDelete.addEventListener('click', function () {
+        if (!getTcKey()) { toast(t('tc.noKeySaved')); return; }
+        if (speech.state !== 'idle') stopReading(true);
+        lsDel(LS.tcKey);
+        // 같은 오리진의 대신말해 키는 지우지 않는다. 이 앱에서 다시 가져오지 않도록 지금 키를 표시해 둔다.
+        var inhNow = trim(lsGet(LS.tcInherit));
+        lsSet(LS.tcInherited, inhNow || '__off__');
+        state.tcInherited = false;
+        el.tcKeyInput.value = '';
+        tcClearCache();
+        updateTcUI();
+        updateVoiceStatus();
+        toast(t('tc.deleted'));
+      });
+    }
+
+    /* 첫 탭에서 오디오 잠금을 풀어 둔다 (아이폰 사파리 — 타입캐스트 AudioContext) */
+    var tcUnlockOnce = function () {
+      tcUnlockAudio();
+      document.removeEventListener('pointerdown', tcUnlockOnce);
+      document.removeEventListener('touchstart', tcUnlockOnce);
+      document.removeEventListener('click', tcUnlockOnce);
+    };
+    document.addEventListener('pointerdown', tcUnlockOnce, { passive: true });
+    document.addEventListener('touchstart', tcUnlockOnce, { passive: true });
+    document.addEventListener('click', tcUnlockOnce);
     el.keyTestBtn.addEventListener('click', function () {
       var typed = trim(el.keyInput.value);
       if (typed) lsSet(LS.apiKey, typed);
@@ -4117,9 +4846,11 @@
   /* 언어를 바꾼 뒤 동적으로 그려지는 문구·목소리 목록·상태를 다시 맞춘다 */
   function refreshLanguageUI() {
     if (el.modKey) el.modKey.textContent = isMac() ? '⌘' : 'Ctrl';
-    updateKeyUI();               // 인증 배지 + 목소리 안내 + Supertonic 미지원 안내
+    updateKeyUI();               // 인증 배지 + 목소리 안내 + Supertonic 미지원 안내 (syncVoiceUI → updateTcUI 포함)
     renderVoiceCards();
     renderStSpeakers();
+    renderTcVoices();
+    updateTcUI();
     renderVoiceOptions();        // 새 언어권의 기기 음성을 우선 순위로 다시 정렬
     renderSaved();
     onScriptInput();
@@ -4154,6 +4885,8 @@
     currentLang = detectLang();
     applyLanguage(currentLang);
     el.modKey.textContent = isMac() ? '⌘' : 'Ctrl';
+    // 대신말해에 저장된 타입캐스트 키가 있고 이 앱에 아직 없으면 그대로 가져와 쓴다 (복사 저장)
+    state.tcInherited = adoptInheritedTcKey();
     restoreSettings();
     updateKeyUI();
     renderSaved();
