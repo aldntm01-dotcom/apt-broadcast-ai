@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="쿠폰나눔 — 지갑 속 종이 쿠폰, 동네에서 나누고 기부해요. 아날로그 종이 쿠폰 동네 교환·무료 기부 프로토타입.">
+<meta name="color-scheme" content="light">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#EEF7FF">
+<title>쿠폰나눔</title>
+<!-- 아이폰 Safari [홈 화면에 추가] 로 열었을 때 앱처럼 보이게 하는 설정 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="쿠폰나눔">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root{
+    color-scheme: light;
+    --ink:#0B2A3C; --ink-2:#21475C; --sub:#5C7C8F; --muted:#89A4B4;
+    --blue:#0284C7; --teal:#0D9488; --grad:linear-gradient(135deg,#0284C7 0%,#0D9488 100%);
+    --line:rgba(2,132,199,.16); --line-soft:rgba(2,132,199,.10);
+    --glass:rgba(255,255,255,.84);
+    --amber:#B45309; --amber-bg:rgba(245,158,11,.12); --amber-line:rgba(217,119,6,.30);
+    --danger:#C2393F; --danger-bg:rgba(220,38,38,.08); --danger-line:rgba(220,38,38,.25);
+    --font:"Pretendard","Noto Sans KR","Apple SD Gothic Neo","Hiragino Sans","Yu Gothic","PingFang SC","Microsoft YaHei","Noto Sans CJK KR","Malgun Gothic",sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none !important}
+  html,body{margin:0;padding:0}
+  html{background:#DDECF5;-webkit-text-size-adjust:100%}
+  body{font-family:var(--font);font-size:14px;line-height:1.5;color:var(--ink);background:#DDECF5;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+    padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);overscroll-behavior-y:none}
+  body.no-scroll{overflow:hidden}
+  button,input,select,textarea{font-family:inherit;color:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:3px solid rgba(2,132,199,.45);outline-offset:2px}
+  ::selection{background:rgba(2,132,199,.20)}
+  input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+
+  .app{position:relative;max-width:430px;margin:0 auto;min-height:100vh;overflow-x:clip;background:
+      radial-gradient(58% 34% at 8% 0%, #D5EAFF 0%, rgba(213,234,255,0) 72%),
+      radial-gradient(52% 32% at 96% 3%, #CFF6EE 0%, rgba(207,246,238,0) 72%),
+      radial-gradient(60% 30% at 82% 38%, rgba(214,241,255,.75) 0, rgba(214,241,255,0) 72%),
+      radial-gradient(70% 42% at 12% 92%, #DDF3FF 0%, rgba(221,243,255,0) 74%),
+      linear-gradient(180deg,#EEF7FF 0%,#ECF7FB 42%,#E9FBF3 100%);
+    background-attachment:scroll;
+  }
+  @media (min-width:600px){.app{box-shadow:0 0 0 1px rgba(255,255,255,.7),0 26px 80px rgba(21,86,120,.16)}}
+
+  .glass{background:var(--glass);backdrop-filter:blur(16px) saturate(1.45);-webkit-backdrop-filter:blur(16px) saturate(1.45);border:1px solid rgba(255,255,255,.92);box-shadow:0 1px 0 rgba(255,255,255,.85) inset,0 12px 32px rgba(23,96,128,.10)}
+
+  /* ---------- header ---------- */
+  .hdr{position:sticky;top:0;z-index:30;background:rgba(242,250,255,.92);backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);border-bottom:1px solid rgba(255,255,255,.85);box-shadow:0 1px 0 rgba(2,132,199,.07),0 6px 18px rgba(23,96,128,.05);padding-top:env(safe-area-inset-top)}
+  .hdr-in{display:flex;align-items:center;gap:10px;height:56px;padding:0 16px}
+  .brand-mark{flex:none;width:36px;height:36px;border-radius:11px;overflow:hidden;box-shadow:0 6px 16px rgba(2,132,199,.22)}
+  .brand-mark svg{display:block;width:100%;height:100%}
+  .brand{min-width:0;flex:1}
+  .brand h1{margin:0;font-size:24px;font-weight:900;letter-spacing:-.035em;line-height:1.12;color:#0F172A;white-space:nowrap;text-shadow:0 1px 0 rgba(255,255,255,.8)}
+  .brand h1 .brand-accent{background:linear-gradient(115deg,#0369A1 0%,#0284C7 48%,#0D9488 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;font-weight:900;text-shadow:none}
+  .brand p{margin:2px 0 0;font-size:11px;font-weight:600;color:var(--sub);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .hdr-loc{display:flex;align-items:center;gap:8px;padding:0 16px 9px}
+  .dong-pick{position:relative;flex:1;min-width:0;display:block}
+  .dong-pick .pin{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--blue);pointer-events:none}
+  .dong-pick .chev{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:12px;height:12px;color:var(--sub);pointer-events:none}
+  .dong-pick select{display:block;width:100%;height:40px;padding:0 32px 0 33px;border:1px solid rgba(255,255,255,.95);border-radius:999px;background:rgba(255,255,255,.78);box-shadow:0 4px 12px rgba(23,96,128,.09);font-size:13px;font-weight:800;color:var(--ink);letter-spacing:-.025em;outline:none;-webkit-appearance:none;appearance:none;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;transition:.15s}
+  .dong-pick select:focus{border-color:rgba(2,132,199,.5);background:#fff;box-shadow:0 0 0 4px rgba(2,132,199,.13)}
+  .stat-pill{flex:none;display:inline-flex;align-items:center;gap:3px;height:40px;padding:0 12px;border:1px solid rgba(13,148,136,.22);border-radius:999px;background:rgba(255,255,255,.78);box-shadow:0 4px 12px rgba(23,96,128,.08);font-size:11px;font-weight:800;color:#0B6B62;letter-spacing:-.02em;white-space:nowrap}
+  .stat-pill b{font-size:13px;font-weight:900;font-variant-numeric:tabular-nums;color:#0D9488}
+
+  /* ---------- layout ---------- */
+  .main{position:relative;padding:10px 14px calc(96px + env(safe-area-inset-bottom))}
+  .view{display:flex;flex-direction:column;gap:10px}
+  .card{border-radius:22px;padding:13px 15px 15px;min-width:0}
+  .card-title{display:flex;align-items:center;gap:8px;margin-bottom:9px;min-height:24px;min-width:0}
+  .card-title h2{margin:0;font-size:15.5px;font-weight:800;letter-spacing:-.035em;color:var(--ink);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card-title h2 small{font-size:10.5px;font-weight:700;color:var(--muted);margin-left:2px;letter-spacing:-.01em}
+  .num{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--grad);color:#fff;font-size:12.5px;font-weight:900;line-height:1;box-shadow:0 3px 8px rgba(2,132,199,.30)}
+  .page-head{padding:4px 4px 0}
+  .page-head h2{margin:0;font-size:19px;font-weight:900;letter-spacing:-.035em;color:var(--ink);line-height:1.3}
+  .page-head p{margin:3px 0 0;font-size:11.5px;font-weight:600;color:var(--sub)}
+  .page-head--row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .pill{flex:none;display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:999px;background:rgba(2,132,199,.10);color:#0A5A78;font-size:11px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+
+  /* ---------- chips & filters ---------- */
+  .chip{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 12px;border:1px solid rgba(255,255,255,.95);border-radius:999px;background:rgba(255,255,255,.78);box-shadow:0 2px 6px rgba(23,96,128,.08);font-size:12.5px;font-weight:700;color:var(--ink-2);white-space:nowrap;letter-spacing:-.02em;transition:.15s}
+  .chip:active{transform:scale(.96)}
+  .chip.is-on{background:var(--grad);border-color:transparent;color:#fff;font-weight:800;box-shadow:0 8px 18px rgba(2,132,199,.30)}
+
+  .filter-card{padding:11px 12px 12px;display:flex;flex-direction:column;gap:8px}
+  .search-wrap{position:relative}
+  .search-ico{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--sub);pointer-events:none;display:grid;place-items:center}
+  .search-ico svg{width:16px;height:16px;display:block}
+  .search-input{display:block;width:100%;height:46px;padding:0 42px 0 38px;border:1.5px solid rgba(2,132,199,.18);border-radius:15px;background:rgba(255,255,255,.84);box-shadow:0 2px 8px rgba(23,96,128,.05) inset;font-size:16px;font-weight:600;color:var(--ink);letter-spacing:-.02em;outline:none;transition:.15s;-webkit-appearance:none;appearance:none}
+  .search-input::placeholder{font-size:13px;font-weight:500;color:var(--muted);letter-spacing:-.02em}
+  .search-input:focus{border-color:rgba(2,132,199,.55);background:#fff;box-shadow:0 0 0 4px rgba(2,132,199,.13)}
+  .search-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:none;border-radius:50%;background:rgba(2,132,199,.10);color:var(--sub);font-size:12px;font-weight:800;display:grid;place-items:center}
+  .search-clear:active{transform:translateY(-50%) scale(.94)}
+  .chips-row{display:flex;gap:6px}
+  .chips-row .chip{flex:1;min-width:0;padding:0 4px;font-size:12px}
+  .chips-wrap{display:flex;flex-wrap:wrap;gap:6px}
+  .chips-wrap .chip{height:34px;padding:0 11px;font-size:12px}
+
+  .feed-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 0}
+  .feed-head h2{margin:0;font-size:15px;font-weight:800;letter-spacing:-.03em;color:var(--ink)}
+  .feed-sub{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:999px;background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.95);font-size:11px;font-weight:800;color:#0A5A78;white-space:nowrap}
+
+  /* ---------- coupon card ---------- */
+  .feed-list{display:flex;flex-direction:column;gap:10px}
+  .coupon-card{display:flex;gap:12px;padding:12px;border-radius:22px;cursor:pointer;transition:transform .15s}
+  .coupon-card:active{transform:scale(.988)}
+  .coupon-card.is-done{opacity:.8}
+  .thumb{flex:none;position:relative;display:grid;place-items:center;width:88px;height:100%;min-height:88px;border-radius:17px;overflow:hidden;
+    background:linear-gradient(140deg,var(--g1,#D6F0FF),var(--g2,#9AD2F5));
+    box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.72),0 6px 14px rgba(23,96,128,.12)}
+  .thumb::after{content:"";position:absolute;inset:5px;border:1.5px dashed rgba(255,255,255,.72);border-radius:12px;pointer-events:none}
+  .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .thumb-emoji{font-size:32px;line-height:1;filter:drop-shadow(0 3px 6px rgba(0,0,0,.14));position:relative;z-index:1}
+  .pv-store{position:absolute;top:7px;left:6px;right:6px;z-index:1;font-size:9.5px;font-weight:800;color:var(--tink,#0A5A78);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 0 rgba(255,255,255,.55)}
+  .thumb-count{position:absolute;left:6px;bottom:6px;z-index:2;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.9);font-size:10px;font-weight:800;color:var(--ink-2);letter-spacing:-.01em;line-height:1.5}
+  .thumb--sm{width:58px;height:58px;min-height:58px;border-radius:15px;align-self:center}
+  .thumb--sm .thumb-emoji{font-size:24px}
+  .thumb--sm::after{inset:4px;border-radius:10px}
+  .thumb--xs{width:40px;height:40px;min-height:40px;border-radius:12px}
+  .thumb--xs .thumb-emoji{font-size:19px}
+  .thumb--xs::after{display:none}
+  .thumb--xs .thumb-count,.thumb--sm .thumb-count{display:none}
+
+  .c-body{flex:1;min-width:0}
+  .c-top{display:flex;align-items:flex-start;justify-content:space-between;gap:4px}
+  .c-store{margin:0;font-size:15px;font-weight:800;letter-spacing:-.03em;color:var(--ink);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-top:2px}
+  .mine-tag{display:inline-flex;align-items:center;height:18px;padding:0 6px;margin-left:4px;border-radius:999px;background:rgba(245,158,11,.16);color:#B45309;font-size:9.5px;font-weight:800;vertical-align:2px;letter-spacing:-.01em}
+  .c-meta{margin:1px 0 0;font-size:10.5px;font-weight:700;color:var(--sub);letter-spacing:-.01em}
+  .heart{flex:none;width:34px;height:34px;margin:-4px -5px 0 0;border:0;border-radius:50%;background:rgba(255,255,255,.72);color:#94A3B8;font-size:17px;line-height:1;display:grid;place-items:center;box-shadow:0 2px 6px rgba(23,96,128,.08);transition:.15s}
+  .heart.is-on{color:#E11D48;background:rgba(225,29,72,.09)}
+  .heart:active{transform:scale(.92)}
+  .bar{height:7px;border-radius:999px;background:rgba(2,132,199,.12);overflow:hidden;margin:7px 0 4px}
+  .bar i{display:block;height:100%;border-radius:999px;background:var(--grad)}
+  .c-stamp-txt{margin:0;font-size:11px;font-weight:800;color:#0A5A78;letter-spacing:-.01em}
+  .dots{display:flex;flex-wrap:wrap;gap:3px;margin:5px 0 0}
+  .dot{width:12px;height:12px;border-radius:50%;background:rgba(2,132,199,.09);border:1px solid rgba(2,132,199,.16)}
+  .dot.is-on{background:linear-gradient(135deg,#0EA5E9,#0D9488);border-color:transparent;box-shadow:0 1px 3px rgba(2,132,199,.3)}
+  .c-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+  .badge{display:inline-flex;align-items:center;height:21px;padding:0 8px;border-radius:999px;font-size:10.5px;font-weight:800;letter-spacing:-.015em;white-space:nowrap;line-height:1}
+  .badge--give{background:rgba(236,72,153,.10);color:#BE185D;border:1px solid rgba(236,72,153,.22)}
+  .badge--swap{background:rgba(2,132,199,.10);color:#0A5A78;border:1px solid rgba(2,132,199,.22)}
+  .badge--open{background:rgba(13,148,136,.12);color:#0B6B62;border:1px solid rgba(13,148,136,.22)}
+  .badge--done{background:rgba(100,116,139,.13);color:#475569;border:1px solid rgba(100,116,139,.22)}
+
+  .empty{display:flex;flex-direction:column;align-items:center;gap:4px;padding:26px 18px 24px;border-radius:22px;text-align:center}
+  .empty-emoji{font-size:34px;line-height:1.2}
+  .empty p{margin:2px 0 0;font-size:14px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
+  .empty-sub{font-size:11.5px;font-weight:600;color:var(--sub);margin-bottom:6px}
+  .list-empty{padding:16px 14px;border-radius:16px;font-size:12px;font-weight:600;color:var(--sub);text-align:center;line-height:1.6}
+  .list-empty .btn-outline{margin-top:8px;height:40px}
+
+  /* ---------- buttons ---------- */
+  .btn-primary{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;height:48px;padding:0 14px;border:0;border-radius:16px;background:var(--grad);color:#fff;font-size:15px;font-weight:800;letter-spacing:-.02em;box-shadow:0 12px 24px rgba(2,132,199,.28),inset 0 1px 0 rgba(255,255,255,.28);transition:.15s}
+  .btn-primary:hover:not(:disabled){filter:brightness(1.05)}
+  .btn-primary:active:not(:disabled){transform:scale(.985)}
+  .btn-primary:disabled{background:rgba(100,116,139,.20);color:#475569;box-shadow:none;cursor:default;opacity:.9}
+  .btn-outline{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:44px;padding:0 14px;border:1px solid rgba(2,132,199,.2);border-radius:14px;background:rgba(255,255,255,.74);font-size:13px;font-weight:800;color:#0A5A78;white-space:nowrap;transition:.15s;letter-spacing:-.02em}
+  .btn-outline:active{transform:scale(.97)}
+  .btn-outline.is-on{background:rgba(225,29,72,.09);border-color:rgba(225,29,72,.26);color:#BE123C}
+  .btn-tonal{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:42px;padding:0 12px;border:1px solid rgba(255,255,255,.95);border-radius:13px;background:rgba(255,255,255,.80);box-shadow:0 3px 9px rgba(23,96,128,.08);font-size:12.5px;font-weight:800;color:#0A5A78;letter-spacing:-.02em;white-space:nowrap;cursor:pointer;transition:.15s}
+  .btn-tonal:active{transform:scale(.97)}
+  .hint{margin:0;padding:9px 12px;border-radius:12px;font-size:12.5px;font-weight:700;line-height:1.5;border:1px solid transparent;letter-spacing:-.015em}
+  .hint--err{background:var(--danger-bg);color:var(--danger);border-color:var(--danger-line)}
+  .hint--ok{background:rgba(13,148,136,.12);color:#0B6B62;border-color:rgba(13,148,136,.28)}
+  .is-shake{animation:shake .32s ease}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}50%{transform:translateX(4px)}75%{transform:translateX(-3px)}}
+
+  /* ---------- post form ---------- */
+  .note{margin:0;font-size:11px;font-weight:600;color:var(--sub);line-height:1.55}
+  .photo-row{display:flex;gap:12px;align-items:stretch}
+  .post-thumb{width:104px;height:104px;min-height:104px;border-radius:20px}
+  .post-thumb .thumb-emoji{font-size:34px}
+  .photo-side{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px;justify-content:center}
+  .photo-btns{display:flex;gap:6px;flex-wrap:wrap}
+  .field{display:block;margin-top:10px}
+  .card > .field:first-of-type{margin-top:2px}
+  .field-label{display:flex;align-items:center;gap:5px;margin:0 2px 5px;font-size:11.5px;font-weight:800;color:var(--ink-2);letter-spacing:-.01em}
+  .field-label em{font-style:normal;font-size:10px;font-weight:700;color:var(--muted);letter-spacing:-.01em}
+  .field-input,.field-select{display:block;width:100%;height:48px;padding:0 14px;border:1.5px solid rgba(2,132,199,.18);border-radius:14px;background:rgba(255,255,255,.84);font-size:16px;font-weight:600;color:var(--ink);letter-spacing:-.02em;outline:none;transition:.15s;-webkit-appearance:none;appearance:none}
+  .field-input::placeholder{font-size:13.5px;font-weight:500;color:var(--muted);letter-spacing:-.02em}
+  .field-input:focus,.field-select:focus{border-color:rgba(2,132,199,.55);background:#fff;box-shadow:0 0 0 4px rgba(2,132,199,.13)}
+  .select-wrap{position:relative;display:block}
+  .select-wrap .chev{position:absolute;right:14px;top:50%;transform:translateY(-50%);width:13px;height:13px;color:var(--sub);pointer-events:none}
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .field-row .field{margin-top:10px}
+  .total-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .total-grid .chip{width:100%;padding:0 2px;font-size:12.5px}
+  .stamp-ctrl{display:flex;align-items:center;gap:10px;margin-top:2px}
+  .step-btn{flex:none;width:48px;height:48px;border-radius:15px;border:1px solid rgba(255,255,255,.95);background:rgba(255,255,255,.84);box-shadow:0 4px 12px rgba(23,96,128,.09);font-size:22px;font-weight:800;color:#0A5A78;display:grid;place-items:center;line-height:1;transition:.15s}
+  .step-btn:active:not(:disabled){transform:scale(.94)}
+  .step-btn:disabled{opacity:.38;cursor:default}
+  .stamp-count{flex:1;text-align:center;font-size:22px;font-weight:900;color:var(--ink);letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.2}
+  .stamp-count small{font-size:12.5px;font-weight:800;color:var(--sub);margin-left:3px;letter-spacing:-.02em}
+  .post-board{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
+  .sb-cell{display:grid;place-items:center;height:44px;padding:0;border-radius:13px;border:1.5px dashed rgba(2,132,199,.28);background:rgba(255,255,255,.55);font-size:16px;font-weight:900;color:transparent;line-height:1;letter-spacing:0}
+  .sb-cell.is-on{background:var(--grad);border:1.5px solid transparent;color:#fff;box-shadow:0 4px 10px rgba(2,132,199,.25)}
+  .post-board .sb-cell{cursor:pointer;transition:transform .12s}
+  .post-board .sb-cell:active{transform:scale(.94)}
+  .type-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .type-opt{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:66px;padding:10px 13px;border:1.5px solid rgba(255,255,255,.95);border-radius:16px;background:rgba(255,255,255,.80);box-shadow:0 2px 8px rgba(23,96,128,.08);text-align:left;transition:.15s}
+  .type-opt b{font-size:14px;font-weight:800;letter-spacing:-.025em;color:var(--ink-2)}
+  .type-opt span{font-size:10.5px;font-weight:600;color:var(--sub);line-height:1.35}
+  .type-opt.is-on{background:var(--grad);border-color:transparent;box-shadow:0 10px 20px rgba(2,132,199,.28),inset 0 1px 0 rgba(255,255,255,.25)}
+  .type-opt.is-on b{color:#fff}
+  .type-opt.is-on span{color:rgba(255,255,255,.88)}
+  .btn-submit{height:54px;border-radius:18px;font-size:16.5px;font-weight:900;letter-spacing:-.03em;margin-top:12px;box-shadow:0 14px 28px rgba(2,132,199,.32),inset 0 1px 0 rgba(255,255,255,.30)}
+  .post-note{margin:8px 2px 0;font-size:10.5px;font-weight:600;color:var(--sub);text-align:center}
+
+  /* ---------- chat list ---------- */
+  .chat-list{display:flex;flex-direction:column;gap:8px}
+  .chat-row{position:relative;display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:20px;text-align:left;color:var(--ink);transition:transform .15s}
+  .chat-row:active{transform:scale(.99)}
+  .chat-row.has-unread{border-color:rgba(2,132,199,.34)}
+  .chat-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .chat-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .chat-top b{font-size:14px;font-weight:800;letter-spacing:-.025em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+  .chat-top time{flex:none;font-size:10px;font-weight:700;color:var(--muted)}
+  .chat-last{font-size:12px;font-weight:600;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
+  .chat-tags{display:flex;align-items:center;gap:6px;margin-top:3px}
+  .chat-stamps{font-size:10.5px;font-weight:700;color:var(--sub)}
+  .unread{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#EF4444;color:#fff;font-size:10.5px;font-weight:800;display:grid;place-items:center;box-shadow:0 3px 8px rgba(239,68,68,.35);line-height:1}
+
+  /* ---------- me tab ---------- */
+  .stat-banner{position:relative;overflow:hidden;border-radius:24px;padding:17px 18px 15px;background:linear-gradient(135deg,#0EA5E9 0%,#0284C7 46%,#0D9488 100%);color:#fff;box-shadow:0 16px 34px rgba(2,132,199,.28),inset 0 1px 0 rgba(255,255,255,.28)}
+  .stat-banner::after{content:"";position:absolute;right:-30px;top:-36px;width:136px;height:136px;border-radius:50%;background:rgba(255,255,255,.14);pointer-events:none}
+  .stat-banner::before{content:"";position:absolute;right:46px;bottom:-46px;width:90px;height:90px;border-radius:50%;background:rgba(255,255,255,.10);pointer-events:none}
+  .sb-label{position:relative;display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;background:rgba(255,255,255,.18);font-size:10.5px;font-weight:800;letter-spacing:.01em;color:rgba(255,255,255,.92)}
+  .stat-phrase{position:relative;margin:8px 0 0;font-size:18px;font-weight:900;line-height:1.4;letter-spacing:-.035em}
+  .stat-num{font-size:26px;font-weight:900;margin:0 1px;font-variant-numeric:tabular-nums}
+  .stat-sub{position:relative;margin:7px 0 0;font-size:11px;font-weight:600;color:rgba(255,255,255,.84)}
+  .me-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .me-tile{border-radius:18px;padding:12px 6px 11px;text-align:center}
+  .me-tile b{display:block;font-size:21px;font-weight:900;color:#0A5A78;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.2}
+  .me-tile span{display:block;margin-top:3px;font-size:10.5px;font-weight:700;color:var(--sub);letter-spacing:-.02em;white-space:nowrap}
+  .sec-head{display:flex;align-items:center;gap:6px;margin:8px 4px 0}
+  .sec-head h2{margin:0;font-size:14px;font-weight:800;letter-spacing:-.03em;color:var(--ink)}
+  .sec-count{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;background:rgba(2,132,199,.10);color:#0A5A78;font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums}
+  .mini-row{display:flex;align-items:center;gap:10px;width:100%;margin-bottom:6px;padding:9px 11px 9px 9px;border:1px solid rgba(255,255,255,.95);border-radius:17px;background:rgba(255,255,255,.80);box-shadow:0 4px 12px rgba(23,96,128,.07);text-align:left;color:var(--ink);transition:transform .15s}
+  .mini-row:last-child{margin-bottom:0}
+  .mini-row:active{transform:scale(.99)}
+  .mini-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+  .mini-body b{font-size:13px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+  .mini-body small{font-size:10.5px;font-weight:700;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .reset-box{padding:13px 15px 14px;border-radius:20px;margin-top:6px}
+  .reset-box p{margin:0 0 9px;font-size:11.5px;font-weight:600;color:var(--sub);line-height:1.55}
+  .reset-box p b{color:var(--ink-2);font-weight:800}
+  .btn-reset{width:100%;height:46px;border:1px solid rgba(2,132,199,.18);border-radius:14px;background:rgba(255,255,255,.8);font-size:13px;font-weight:800;color:#0A5A78;letter-spacing:-.02em;box-shadow:0 4px 12px rgba(23,96,128,.06);transition:.15s}
+  .btn-reset:active{transform:scale(.98)}
+  .app-foot{margin:2px 0 0;text-align:center;font-size:10.5px;font-weight:600;color:var(--sub)}
+
+  /* ---------- bottom tab bar ---------- */
+  .tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:40;width:100%;max-width:430px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:7px 10px calc(7px + env(safe-area-inset-bottom));background:rgba(244,251,255,.93);backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);border-top:1px solid rgba(255,255,255,.92);box-shadow:0 -8px 24px rgba(23,96,128,.09)}
+  .tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:54px;border:0;border-radius:16px;background:none;color:var(--sub);font-size:10.5px;font-weight:800;letter-spacing:-.02em;transition:.15s;padding:0}
+  .tab .ti{font-size:19px;line-height:1;filter:grayscale(1) opacity(.62);transition:.15s}
+  .tab.is-on{color:#0A5A78;background:rgba(2,132,199,.09)}
+  .tab.is-on .ti{filter:none;transform:translateY(-1px)}
+  .tab-badge{position:absolute;top:5px;left:calc(50% + 8px);min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#EF4444;color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center;line-height:1;box-shadow:0 2px 6px rgba(239,68,68,.4)}
+
+  /* ---------- detail sheet ---------- */
+  .backdrop{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:rgba(11,42,60,.42);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:fade .16s ease-out}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .sheet{width:100%;max-width:430px;max-height:calc(100vh - 26px - env(safe-area-inset-top));overflow-y:auto;background:rgba(248,252,255,.97);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid #fff;border-bottom:0;border-radius:26px 26px 0 0;padding:8px 16px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -20px 50px rgba(11,42,60,.22);animation:sheetUp .22s cubic-bezier(.2,.8,.2,1)}
+  @supports (height:100dvh){.sheet{max-height:calc(100dvh - 26px - env(safe-area-inset-top))}}
+  @keyframes sheetUp{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+  .sheet .grab{width:38px;height:4px;border-radius:999px;background:rgba(2,132,199,.22);margin:0 auto 8px}
+  .sheet-close-row{display:flex;justify-content:flex-end;margin:-4px 0 2px}
+  .sheet-close{width:32px;height:32px;border:none;border-radius:50%;background:rgba(2,132,199,.09);color:var(--sub);font-size:13px;font-weight:800;display:grid;place-items:center}
+  .sd-hero{position:relative;height:132px;border-radius:20px;overflow:hidden;background:linear-gradient(140deg,var(--g1,#D6F0FF),var(--g2,#9AD2F5));display:grid;place-items:center;box-shadow:inset 0 0 0 2px rgba(255,255,255,.6),0 10px 24px rgba(23,96,128,.14)}
+  .sd-hero::after{content:"";position:absolute;inset:7px;border-radius:14px;border:1.5px dashed rgba(255,255,255,.65);pointer-events:none}
+  .sd-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .sd-emoji{font-size:56px;line-height:1;filter:drop-shadow(0 5px 10px rgba(0,0,0,.14));position:relative;z-index:1}
+  .sd-hero .badge{position:absolute;top:10px;z-index:2;background:rgba(255,255,255,.92);box-shadow:0 2px 8px rgba(23,96,128,.14);border-color:rgba(255,255,255,.95)}
+  .sd-badge-l{left:10px}
+  .sd-badge-r{right:10px}
+  .sd-head{margin:11px 2px 0}
+  .sd-head h2{margin:0;font-size:18px;font-weight:900;letter-spacing:-.035em;color:var(--ink);line-height:1.3}
+  .sd-meta{margin:2px 0 0;font-size:11.5px;font-weight:700;color:var(--sub)}
+  .sd-stamp-panel{margin-top:10px;padding:11px 12px 12px;border-radius:16px;background:rgba(255,255,255,.7);border:1px solid rgba(2,132,199,.12)}
+  .sd-stamp-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .sd-label{font-size:10.5px;font-weight:800;color:var(--muted);letter-spacing:.02em}
+  .sd-stamp-top b{font-size:12.5px;font-weight:800;color:#0A5A78;letter-spacing:-.01em}
+  .sd-board{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
+  .sd-info{margin-top:10px;border-radius:16px;background:rgba(255,255,255,.7);border:1px solid rgba(2,132,199,.12);padding:2px 12px}
+  .sd-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid rgba(2,132,199,.08)}
+  .sd-row:last-child{border-bottom:0}
+  .sd-val{font-size:12.5px;font-weight:800;color:var(--ink);letter-spacing:-.015em;text-align:right;word-break:break-word}
+  .sd-memo{margin-top:10px;padding:10px 12px;border-radius:16px;background:rgba(2,132,199,.06);border:1px solid rgba(2,132,199,.10)}
+  .sd-memo p{margin:4px 0 0;font-size:13px;font-weight:700;color:var(--ink-2);line-height:1.5;letter-spacing:-.015em;word-break:break-word}
+  .sheet-actions{display:flex;gap:8px;margin-top:12px}
+  .sheet-actions .btn-primary{flex:1 1 auto;width:auto;height:52px;font-size:15px;border-radius:16px}
+  .sheet-actions .btn-outline{flex:0 0 auto;height:52px;padding:0 14px;font-size:13px;border-radius:16px}
+
+  /* ---------- chat room ---------- */
+  .chatroom{position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:55;display:flex;flex-direction:column;width:100%;max-width:430px;height:100vh;background:
+      radial-gradient(58% 34% at 8% 0%, #D5EAFF 0%, rgba(213,234,255,0) 72%),
+      radial-gradient(52% 32% at 96% 3%, #CFF6EE 0%, rgba(207,246,238,0) 72%),
+      radial-gradient(70% 42% at 12% 92%, #DDF3FF 0%, rgba(221,243,255,0) 74%),
+      linear-gradient(180deg,#EEF7FF 0%,#ECF7FB 42%,#E9FBF3 100%)}
+  @supports (height:100dvh){.chatroom{height:100dvh}}
+  @media (min-width:600px){.chatroom{box-shadow:0 0 0 1px rgba(255,255,255,.7),0 26px 80px rgba(21,86,120,.16)}}
+  .cr-head{flex:none;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:rgba(242,250,255,.94);backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);border-bottom:1px solid rgba(255,255,255,.9);box-shadow:0 1px 0 rgba(2,132,199,.07),0 6px 18px rgba(23,96,128,.05)}
+  .cr-back{flex:none;width:38px;height:38px;border:1px solid rgba(255,255,255,.95);border-radius:13px;background:rgba(255,255,255,.78);box-shadow:0 3px 9px rgba(23,96,128,.08);font-size:18px;font-weight:800;color:#0A5A78;display:grid;place-items:center;line-height:1}
+  .cr-back:active{transform:scale(.95)}
+  .cr-title{flex:1;min-width:0}
+  .cr-title h2{margin:0;font-size:15px;font-weight:900;letter-spacing:-.03em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+  .cr-title p{margin:1px 0 0;font-size:10.5px;font-weight:700;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cr-done{flex:none;height:38px;padding:0 12px;border:0;border-radius:12px;background:var(--grad);color:#fff;font-size:12px;font-weight:800;letter-spacing:-.02em;box-shadow:0 6px 14px rgba(2,132,199,.26);white-space:nowrap;transition:.15s}
+  .cr-done:active:not(:disabled){transform:scale(.96)}
+  .cr-done:disabled{background:rgba(100,116,139,.20);color:#475569;box-shadow:none;cursor:default}
+  .cr-coupon{flex:none;display:flex;align-items:center;gap:10px;margin:8px 12px 0;padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.86);border:1px solid rgba(255,255,255,.96);box-shadow:0 6px 16px rgba(23,96,128,.08)}
+  .cr-coupon .thumb{width:42px;height:42px;min-height:42px;border-radius:12px}
+  .cr-coupon .thumb::after{inset:3px;border-radius:9px}
+  .cr-coupon .thumb-emoji{font-size:20px}
+  .cr-c-info{flex:1;min-width:0}
+  .cr-c-info b{display:block;font-size:13px;font-weight:800;letter-spacing:-.02em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cr-c-info small{display:block;font-size:10.5px;font-weight:700;color:var(--sub);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cr-msgs{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:12px 12px 8px;display:flex;flex-direction:column;gap:8px;-webkit-overflow-scrolling:touch}
+  .msg-row{display:flex;align-items:flex-end;gap:6px;max-width:88%}
+  .msg-row.is-them{align-self:flex-start}
+  .msg-row.is-me{align-self:flex-end;flex-direction:row-reverse}
+  .msg-row .bubble{padding:9px 12px;border-radius:16px;font-size:13.5px;font-weight:600;line-height:1.5;letter-spacing:-.015em;word-break:break-word;white-space:pre-wrap}
+  .msg-row.is-them .bubble{background:rgba(255,255,255,.94);border:1px solid rgba(255,255,255,.98);border-bottom-left-radius:5px;box-shadow:0 4px 12px rgba(23,96,128,.08);color:var(--ink)}
+  .msg-row.is-me .bubble{background:var(--grad);color:#fff;border-bottom-right-radius:5px;box-shadow:0 6px 14px rgba(2,132,199,.22)}
+  .msg-row time{flex:none;font-size:9.5px;font-weight:700;color:var(--muted);white-space:nowrap;padding-bottom:2px}
+  .msg-avatar{flex:none;width:26px;height:26px;border-radius:50%;background:rgba(2,132,199,.10);display:grid;place-items:center;font-size:13px;line-height:1}
+  .msg-sys{align-self:center;max-width:92%;text-align:center;font-size:11px;font-weight:700;color:#0B6B62;background:rgba(13,148,136,.13);border:1px solid rgba(13,148,136,.22);border-radius:999px;padding:5px 12px;line-height:1.5}
+  .msg-row.typing .bubble{display:inline-flex;gap:3px;align-items:center;padding:12px 13px}
+  .typing i{width:6px;height:6px;border-radius:50%;background:var(--sub);opacity:.5;animation:typing 1s infinite}
+  .typing i:nth-child(2){animation-delay:.15s}
+  .typing i:nth-child(3){animation-delay:.3s}
+  @keyframes typing{0%,60%,100%{transform:none;opacity:.4}30%{transform:translateY(-3px);opacity:1}}
+  .cr-quick{flex:none;display:flex;gap:6px;overflow-x:auto;padding:8px 12px 4px;scrollbar-width:none}
+  .cr-quick::-webkit-scrollbar{display:none}
+  .qchip{flex:none;height:36px;padding:0 12px;border:1px solid rgba(2,132,199,.18);border-radius:999px;background:rgba(255,255,255,.86);box-shadow:0 2px 6px rgba(23,96,128,.07);font-size:12px;font-weight:700;color:#0A5A78;white-space:nowrap;letter-spacing:-.02em;transition:.15s}
+  .qchip:active{transform:scale(.96);background:rgba(2,132,199,.10)}
+  .cr-form{flex:none;display:flex;gap:8px;padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(244,251,255,.93);backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);border-top:1px solid rgba(255,255,255,.92);box-shadow:0 -6px 18px rgba(23,96,128,.06)}
+  .cr-input{flex:1;min-width:0;height:48px;padding:0 14px;border:1.5px solid rgba(2,132,199,.2);border-radius:15px;background:rgba(255,255,255,.92);font-size:16px;font-weight:600;color:var(--ink);letter-spacing:-.02em;outline:none;-webkit-appearance:none;appearance:none}
+  .cr-input::placeholder{font-size:13.5px;font-weight:500;color:var(--muted)}
+  .cr-input:focus{border-color:rgba(2,132,199,.55);background:#fff;box-shadow:0 0 0 4px rgba(2,132,199,.13)}
+  .cr-send{flex:none;height:48px;padding:0 16px;border:0;border-radius:15px;background:var(--grad);color:#fff;font-size:14px;font-weight:800;letter-spacing:-.02em;box-shadow:0 8px 18px rgba(2,132,199,.26);transition:.15s}
+  .cr-send:active{transform:scale(.96)}
+
+  /* ---------- toast ---------- */
+  .toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translate(-50%,14px);z-index:80;max-width:min(88vw,340px);padding:10px 16px;border-radius:999px;background:rgba(11,42,60,.92);color:#fff;font-size:12.5px;font-weight:600;line-height:1.45;text-align:center;opacity:0;pointer-events:none;transition:.22s;box-shadow:0 10px 24px rgba(11,42,60,.25)}
+  .toast.is-on{opacity:1;transform:translate(-50%,0)}
+
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;opacity:0;pointer-events:none}
+
+  @media (max-width:359px){
+    .brand h1{font-size:21px}
+    .stat-pill{padding:0 9px;font-size:10px}
+    .dong-pick select{font-size:12px;padding-left:30px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;scroll-behavior:auto !important}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hdr">
+    <div class="hdr-in">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="bmGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#0EA5E9"/>
+              <stop offset=".48" stop-color="#0284C7"/>
+              <stop offset="1" stop-color="#0D9488"/>
+            </linearGradient>
+          </defs>
+          <rect width="64" height="64" rx="15" fill="url(#bmGrad)"/>
+          <rect x="8" y="20" width="48" height="24" rx="7" fill="#fff"/>
+          <path d="M40.5 22v20" stroke="#9BD3F2" stroke-width="2" stroke-dasharray="2.2 2.6" stroke-linecap="round"/>
+          <path d="M24 36.5c-5.4-3.4-7.9-6.2-7.9-9.5 0-2.5 2-4.4 4.4-4.4 1.6 0 2.8.8 3.5 1.9.7-1.1 1.9-1.9 3.5-1.9 2.4 0 4.4 1.9 4.4 4.4 0 3.3-2.5 6.1-7.9 9.5z" fill="#0D9488"/>
+          <circle cx="49.5" cy="32" r="6.2" fill="#0D9488"/>
+          <path d="M46.6 32.2l2 2 3.6-3.8" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M54 8.5l1.4 3.4 3.4 1.4-3.4 1.4L54 18.1l-1.4-3.4L49.2 13.3l3.4-1.4z" fill="#fff" opacity=".95"/>
+        </svg>
+      </div>
+      <div class="brand">
+        <h1>쿠폰<span class="brand-accent">나눔</span></h1>
+        <p>지갑 속 종이 쿠폰, 동네에서 나누고 기부해요</p>
+      </div>
+    </div>
+    <div class="hdr-loc">
+      <label class="dong-pick">
+        <svg class="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
+        <select id="dongSelect" aria-label="동네 선택">
+          <option value="시지동" selected>대구 수성구 시지동</option>
+          <option value="매호동">대구 수성구 매호동</option>
+          <option value="노변동">대구 수성구 노변동</option>
+          <option value="범어동">대구 수성구 범어동</option>
+          <option value="만촌동">대구 수성구 만촌동</option>
+          <option value="옥곡동">경산 옥곡동</option>
+          <option value="전체 동네">전체 동네</option>
+        </select>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </label>
+      <span class="stat-pill" title="이번 달 우리 동네에서 살린 종이 쿠폰">✨ 살린 쿠폰 <b id="hdrStatNum">14</b>장</span>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- ① 동네 피드 -->
+    <section class="view" id="view-feed" aria-label="동네 피드">
+      <section class="card glass filter-card" aria-label="검색과 필터">
+        <div class="search-wrap">
+          <span class="search-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.2 4.2"/></svg></span>
+          <input id="feedSearch" class="search-input" type="search" inputmode="search" placeholder="가게 이름·메모 검색 (예: 카페, 떡볶이)" autocomplete="off" enterkeyhint="search" aria-label="쿠폰 검색">
+          <button id="searchClear" class="search-clear" type="button" aria-label="검색어 지우기" hidden>✕</button>
+        </div>
+        <div class="chips-row" id="typeChips" role="group" aria-label="거래유형 필터">
+          <button class="chip tchip is-on" type="button" data-type="all" aria-pressed="true">전체</button>
+          <button class="chip tchip" type="button" data-type="swap" aria-pressed="false">🔄 교환</button>
+          <button class="chip tchip" type="button" data-type="give" aria-pressed="false">💝 무료기부</button>
+        </div>
+        <div class="chips-wrap" id="catChips" role="group" aria-label="업종 필터">
+          <button class="chip cchip is-on" type="button" data-cat="all" aria-pressed="true">전체</button>
+          <button class="chip cchip" type="button" data-cat="cafe" aria-pressed="false">☕ 카페</button>
+          <button class="chip cchip" type="button" data-cat="food" aria-pressed="false">🍽️ 음식점</button>
+          <button class="chip cchip" type="button" data-cat="beauty" aria-pressed="false">✂️ 미용/네일</button>
+          <button class="chip cchip" type="button" data-cat="laundry" aria-pressed="false">🧺 세탁/생활</button>
+        </div>
+      </section>
+
+      <div class="feed-head">
+        <h2 id="feedTitle">시지동 쿠폰</h2>
+        <span class="feed-sub" id="feedCount">0개</span>
+      </div>
+      <div class="feed-list" id="feedList"></div>
+    </section>
+
+    <!-- ② 쿠폰 올리기 -->
+    <section class="view" id="view-post" hidden aria-label="쿠폰 올리기">
+      <div class="page-head">
+        <h2>쿠폰 올리기</h2>
+        <p>지갑에 잠든 종이 쿠폰, 동네 이웃에게 넘겨 주세요</p>
+      </div>
+
+      <section class="card glass" aria-labelledby="postSec1">
+        <div class="card-title"><span class="num" aria-hidden="true">1</span><h2 id="postSec1">쿠폰 사진 <small>선택</small></h2></div>
+        <div class="photo-row">
+          <span class="thumb post-thumb" id="postPreview" aria-label="쿠폰 미리보기"></span>
+          <div class="photo-side">
+            <div class="photo-btns">
+              <label class="btn-tonal" for="photoInput">📷 사진 첨부</label>
+              <input type="file" id="photoInput" class="sr-only" accept="image/*" capture="environment" aria-label="쿠폰 사진 첨부">
+              <button type="button" class="btn-tonal" id="photoRemove" hidden>✕ 사진 빼기</button>
+            </div>
+            <p class="note">사진을 안 올려도 업종에 맞는 도장 카드가 자동으로 만들어져요.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="card glass" aria-labelledby="postSec2">
+        <div class="card-title"><span class="num" aria-hidden="true">2</span><h2 id="postSec2">가게 정보</h2></div>
+        <label class="field" for="postStore">
+          <span class="field-label">가게 이름 <em>필수</em></span>
+          <input id="postStore" class="field-input" type="text" maxlength="24" placeholder="예: 시지동 달빛 카페" autocomplete="off" enterkeyhint="next">
+        </label>
+        <label class="field" for="postDong">
+          <span class="field-label">동네</span>
+          <span class="select-wrap">
+            <select id="postDong" class="field-select">
+              <option value="시지동" selected>대구 수성구 시지동</option>
+              <option value="매호동">대구 수성구 매호동</option>
+              <option value="노변동">대구 수성구 노변동</option>
+              <option value="범어동">대구 수성구 범어동</option>
+              <option value="만촌동">대구 수성구 만촌동</option>
+              <option value="옥곡동">경산 옥곡동</option>
+            </select>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </span>
+        </label>
+        <div class="field">
+          <span class="field-label">업종</span>
+          <div class="chips-wrap" id="postCatChips" role="group" aria-label="업종 선택">
+            <button type="button" class="chip pchip is-on" data-post-cat="cafe" aria-pressed="true">☕ 카페</button>
+            <button type="button" class="chip pchip" data-post-cat="food" aria-pressed="false">🍽️ 음식점</button>
+            <button type="button" class="chip pchip" data-post-cat="beauty" aria-pressed="false">✂️ 미용</button>
+            <button type="button" class="chip pchip" data-post-cat="laundry" aria-pressed="false">🧺 세탁</button>
+            <button type="button" class="chip pchip" data-post-cat="etc" aria-pressed="false">🎫 기타</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card glass" aria-labelledby="postSec3">
+        <div class="card-title"><span class="num" aria-hidden="true">3</span><h2 id="postSec3">도장</h2></div>
+        <div class="field" style="margin-top:2px">
+          <span class="field-label">총 도장 칸 수</span>
+          <div class="total-grid" id="totalChips" role="group" aria-label="총 도장 칸 수 선택">
+            <button type="button" class="chip" data-total="5" aria-pressed="false">5개</button>
+            <button type="button" class="chip" data-total="8" aria-pressed="false">8개</button>
+            <button type="button" class="chip is-on" data-total="10" aria-pressed="true">10개</button>
+            <button type="button" class="chip" data-total="12" aria-pressed="false">12개</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label">지금까지 찍힌 도장 <em>도장판을 눌러도 선택돼요</em></span>
+          <div class="stamp-ctrl">
+            <button type="button" class="step-btn" id="stampMinus" aria-label="도장 하나 빼기">−</button>
+            <div class="stamp-count" id="postCount">3<small>/ 10개</small></div>
+            <button type="button" class="step-btn" id="stampPlus" aria-label="도장 하나 더하기">＋</button>
+          </div>
+          <div class="post-board" id="postBoard" role="group" aria-label="도장판"></div>
+        </div>
+      </section>
+
+      <section class="card glass" aria-labelledby="postSec4">
+        <div class="card-title"><span class="num" aria-hidden="true">4</span><h2 id="postSec4">거래 방식 &amp; 메모</h2></div>
+        <div class="field" style="margin-top:2px">
+          <span class="field-label">어떻게 나눌까요?</span>
+          <div class="type-grid" id="postType" role="group" aria-label="거래 방식 선택">
+            <button type="button" class="type-opt is-on" data-ptype="give" aria-pressed="true"><b>💝 무료 기부</b><span>그냥 이웃에게 드려요</span></button>
+            <button type="button" class="type-opt" data-ptype="swap" aria-pressed="false"><b>🔄 쿠폰 교환</b><span>다른 쿠폰과 바꿔요</span></button>
+          </div>
+        </div>
+        <label class="field" id="wantWrap" for="postWant" hidden>
+          <span class="field-label">원하는 가게/업종 <em>필수</em></span>
+          <input id="postWant" class="field-input" type="text" maxlength="30" placeholder="예: 시지동 카페 아메리카노 쿠폰" autocomplete="off">
+        </label>
+        <label class="field" for="postMemo">
+          <span class="field-label">한 줄 메모 <em>선택</em></span>
+          <input id="postMemo" class="field-input" type="text" maxlength="60" placeholder="예: 이사 가게 돼서 남기고 가요" autocomplete="off" enterkeyhint="done">
+        </label>
+        <div class="hint hint--err" id="postErr" role="alert" hidden style="margin-top:10px"></div>
+        <button type="button" class="btn-primary btn-submit" id="postSubmit">🎫 동네에 올리기</button>
+        <p class="post-note">등록한 쿠폰은 이 기기의 동네 피드 맨 위에 바로 올라가요.</p>
+      </section>
+    </section>
+
+    <!-- ③ 채팅 목록 -->
+    <section class="view" id="view-chat" hidden aria-label="직거래 채팅 목록">
+      <div class="page-head page-head--row">
+        <div>
+          <h2>💬 직거래 채팅</h2>
+          <p>메시지로 약속을 잡고 가게 앞에서 만나요</p>
+        </div>
+        <span class="pill" id="chatCount">0건</span>
+      </div>
+      <div class="chat-list" id="chatItems"></div>
+    </section>
+
+    <!-- ④ 내 정보 -->
+    <section class="view" id="view-me" hidden aria-label="내 정보">
+      <div class="stat-banner">
+        <span class="sb-label">이번 달, 우리 동네</span>
+        <p class="stat-phrase">이번 달 우리 동네에서<br>살린 종이 쿠폰 <b class="stat-num" id="savedCount">14</b>장 ✨</p>
+        <p class="stat-sub">버려질 뻔한 종이 쿠폰이 다시 이웃에게 닿았어요</p>
+      </div>
+      <div class="me-tiles">
+        <div class="me-tile glass"><b id="tileMine">0</b><span>내가 올린 쿠폰</span></div>
+        <div class="me-tile glass"><b id="tileLiked">0</b><span>찜한 쿠폰</span></div>
+        <div class="me-tile glass"><b id="tileDone">0</b><span>완료한 기부·교환</span></div>
+      </div>
+
+      <div class="sec-head"><h2>내가 올린 쿠폰</h2><span class="sec-count" id="mineCount">0</span></div>
+      <div id="mineList"></div>
+
+      <div class="sec-head"><h2>찜한 쿠폰</h2><span class="sec-count" id="likedCount">0</span></div>
+      <div id="likedList"></div>
+
+      <div class="sec-head"><h2>완료한 기부·교환</h2><span class="sec-count" id="doneCount">0</span></div>
+      <div id="doneList"></div>
+
+      <div class="reset-box card glass">
+        <p><b>테스트용</b> — 등록한 쿠폰·채팅·통계를 처음 샘플 상태로 되돌려요.</p>
+        <button type="button" class="btn-reset" id="resetBtn">🔄 샘플 데이터 초기화</button>
+      </div>
+      <p class="app-foot">쿠폰나눔 프로토타입 v0.1 · 데이터는 이 기기에만 저장돼요</p>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="주요 메뉴">
+    <button class="tab is-on" type="button" data-tab="feed" aria-current="page"><span class="ti" aria-hidden="true">🏠</span>피드</button>
+    <button class="tab" type="button" data-tab="post"><span class="ti" aria-hidden="true">➕</span>등록</button>
+    <button class="tab" type="button" data-tab="chat"><span class="ti" aria-hidden="true">💬</span>채팅<span class="tab-badge" id="tabBadge" hidden>0</span></button>
+    <button class="tab" type="button" data-tab="me"><span class="ti" aria-hidden="true">👤</span>내 정보</button>
+  </nav>
+</div>
+
+<!-- 쿠폰 상세 시트 -->
+<div class="backdrop" id="sheetBackdrop" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="쿠폰 상세">
+    <div class="grab"></div>
+    <div class="sheet-close-row"><button class="sheet-close" id="sheetClose" type="button" aria-label="닫기">✕</button></div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
+<!-- 직거래 채팅방 -->
+<section class="chatroom" id="chatRoom" hidden aria-label="직거래 채팅방">
+  <header class="cr-head">
+    <button class="cr-back" id="crBack" type="button" aria-label="뒤로 가기">←</button>
+    <div class="cr-title">
+      <h2>직거래 채팅</h2>
+      <p id="crSub"></p>
+    </div>
+    <button class="cr-done" id="crDone" type="button">🤝 거래 완료</button>
+  </header>
+  <div class="cr-coupon" id="crCoupon"></div>
+  <div class="cr-msgs" id="crMsgs" aria-live="polite"></div>
+  <div class="cr-quick" id="crQuick" role="group" aria-label="빠른 약속 칩">
+    <button class="qchip" type="button" data-quick="지금 가능해요">지금 가능해요</button>
+    <button class="qchip" type="button" data-quick="오늘 저녁 7시 어때요?">오늘 저녁 7시 어때요?</button>
+    <button class="qchip" type="button" data-quick="가게 앞에서 볼까요?">가게 앞에서 볼까요?</button>
+    <button class="qchip" type="button" data-quick="기부 감사합니다!">기부 감사합니다!</button>
+  </div>
+  <form class="cr-form" id="crForm" autocomplete="off">
+    <input class="cr-input" id="crInput" type="text" placeholder="메시지를 입력하세요" autocomplete="off" enterkeyhint="send" aria-label="메시지 입력" maxlength="300">
+    <button class="cr-send" type="submit">전송</button>
+  </form>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ================= 데이터 ================= */
+  const STORAGE_KEY = 'couponShare.v1';
+
+  const CATS = {
+    cafe:    { name:'카페',     emoji:'☕', grad:['#FFE8C7','#F5C182'], ink:'#8A4B12' },
+    food:    { name:'음식점',   emoji:'🍽️', grad:['#FFE1D3','#F9A88C'], ink:'#9A3412' },
+    beauty:  { name:'미용/네일', emoji:'✂️', grad:['#EADFFF','#C4A6F3'], ink:'#5B21B6' },
+    laundry: { name:'세탁/생활', emoji:'🧺', grad:['#D7F0FF','#95CDF2'], ink:'#075985' },
+    etc:     { name:'기타',     emoji:'🎫', grad:['#D9F5EA','#93DDC2'], ink:'#065F46' }
+  };
+  const DONG_LABEL = { '시지동':'대구 수성구 시지동', '매호동':'대구 수성구 매호동', '노변동':'대구 수성구 노변동', '범어동':'대구 수성구 범어동', '만촌동':'대구 수성구 만촌동', '옥곡동':'경산 옥곡동' };
+
+  function seedState(){
+    const now = Date.now(), m = 60000, h = 3600000;
+    const mk = (id, store, dong, cat, total, stamps, type, want, memo, owner, minsAgo, extra) => Object.assign({
+      id, store, dong, cat, total, stamps, type, want, memo, owner,
+      mine:false, liked:false, photo:null, status:'open', completedByMe:false, completedAt:null,
+      createdAt: now - minsAgo * m
+    }, extra || {});
+    const coupons = [
+      mk('seed-cafe-siji', '달빛한옥카페', '시지동', 'cafe', 10, 8, 'give', '',
+        '지난달 단골이라 받은 쿠폰이에요. 아메리카노 한 잔으로 바꿀 수 있어요!', '민지*', 8),
+      mk('seed-tteok-maeho', '매호 떡볶이연구소', '매호동', 'food', 8, 5, 'swap', '시지동 카페 쿠폰',
+        '매운 떡볶이 좋아하시면 교환해요 🌶️', '재훈*', 24),
+      mk('seed-salon-beomeo', '살롱 드 범어', '범어동', 'beauty', 10, 10, 'give', '',
+        '커트 10% 할인권이에요. 이번 달까지 사용 가능해요!', '유나*', 62),
+      mk('seed-clean-nobyeon', '노변 크린세탁', '노변동', 'laundry', 10, 6, 'swap', '시지동 카페·베이커리 쿠폰',
+        '세탁 2천 원 할인 쿠폰이에요. 카페 쿠폰이랑 바꿔요!', '상우*', 132),
+      mk('seed-bakery-okgok', '옥곡 베이커리 온', '옥곡동', 'food', 10, 7, 'give', '',
+        '이삿짐 정리하다 나왔어요. 소금빵 하나 공짜예요 🥖', '하은*', 190),
+      mk('seed-flower-siji', '봄날 꽃집', '시지동', 'etc', 8, 3, 'swap', '음식점 쿠폰',
+        '꽃 한 송이 교환권이에요 💐 봄날에 쓰기 좋아요.', '지호*', 310),
+      mk('seed-nail-siji', '미소네일 시지점', '시지동', 'beauty', 8, 8, 'give', '',
+        '네일 케어 쿠폰 나눔 완료했어요! 좋은 분께 가길 바라요.', '수진*', 1500,
+        { status:'done', completedAt: now - 2 * h })
+    ];
+    const chats = {
+      'seed-tteok-maeho': {
+        couponId: 'seed-tteok-maeho', unread: 1, replies: 1,
+        messages: [
+          { from:'them', text:'안녕하세요! 떡볶이 쿠폰 교환 원하시는 거 맞으세요? 😊', ts: now - 19 * m },
+          { from:'me', text:'네, 시지동 카페 쿠폰 있는데 교환하실래요?', ts: now - 13 * m },
+          { from:'them', text:'좋아요! 오늘 저녁 7시쯤 가게 앞에서 볼까요?', ts: now - 6 * m }
+        ]
+      }
+    };
+    return { v: 1, coupons, chats, stats: { saved: 14 }, seededAt: now };
+  }
+
+  function load(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        const s = JSON.parse(raw);
+        if(s && s.v === 1 && Array.isArray(s.coupons) && s.chats && s.stats) return s;
+      }
+    }catch(err){ /* 손상된 데이터는 새로 시드 */ }
+    return seedState();
+  }
+
+  function save(){
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(S)); }
+    catch(err){ toast('저장 공간이 부족해요. 사진을 빼고 다시 시도해 주세요.'); }
+  }
+
+  /* ================= 상태 ================= */
+  let S = load();
+  const U = { view:'feed', dong:'시지동', type:'all', cat:'all', q:'', sheetId:null, chatId:null };
+  let F = { photo:null, cat:'cafe', total:10, stamps:3, type:'give' };
+  const pending = {};       // couponId -> 답장 대기중
+  const timers = {};        // couponId -> setTimeout id
+  const lastUserText = {};  // couponId -> 마지막 보낸 메시지
+  let toastTimer = null;
+  let sheetReturnFocus = null;
+
+  /* ================= 유틸 ================= */
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+  function $(id){ return document.getElementById(id); }
+  function uid(){ return 'u' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36); }
+  function pick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
+  function catOf(c){ return CATS[c.cat] || CATS.etc; }
+
+  function timeAgo(ts){
+    const diff = Math.max(0, Date.now() - ts);
+    const mm = Math.floor(diff / 60000);
+    if(mm < 1) return '방금 전';
+    if(mm < 60) return mm + '분 전';
+    const hh = Math.floor(mm / 60);
+    if(hh < 24) return hh + '시간 전';
+    const dd = Math.floor(hh / 24);
+    if(dd === 1) return '어제';
+    if(dd < 7) return dd + '일 전';
+    const d = new Date(ts);
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
+  }
+
+  function fmtTime(ts){
+    const d = new Date(ts);
+    let h = d.getHours();
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    const ap = h < 12 ? '오전' : '오후';
+    let hh = h % 12; if(hh === 0) hh = 12;
+    return ap + ' ' + hh + ':' + mm;
+  }
+
+  function toast(msg){
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('is-on'), 2300);
+  }
+
+  function stampSummary(c){
+    const remain = c.total - c.stamps;
+    return remain > 0 ? (c.stamps + ' / ' + c.total + '개 · ' + remain + '개 남음') : (c.stamps + ' / ' + c.total + '개 · 완성!');
+  }
+
+  /* ================= HTML 조각 ================= */
+  function thumbHTML(c, extraClass){
+    const cls = 'thumb' + (extraClass ? ' ' + extraClass : '');
+    const count = '<span class="thumb-count">' + c.stamps + '/' + c.total + '</span>';
+    if(c.photo){
+      return '<span class="' + cls + '"><img src="' + c.photo + '" alt="' + esc(c.store) + ' 쿠폰 사진">' + count + '</span>';
+    }
+    const cat = catOf(c);
+    return '<span class="' + cls + '" style="--g1:' + cat.grad[0] + ';--g2:' + cat.grad[1] + ';--tink:' + cat.ink + '"><span class="thumb-emoji">' + cat.emoji + '</span>' + count + '</span>';
+  }
+
+  function dotsHTML(total, stamps){
+    let h = '';
+    for(let i = 0; i < total; i++) h += '<span class="dot' + (i < stamps ? ' is-on' : '') + '"></span>';
+    return h;
+  }
+
+  function boardHTML(total, stamps){
+    let h = '';
+    for(let i = 0; i < total; i++) h += '<span class="sb-cell' + (i < stamps ? ' is-on' : '') + '">✓</span>';
+    return h;
+  }
+
+  function typeBadge(c){
+    return c.type === 'give'
+      ? '<span class="badge badge--give">💝 무료기부</span>'
+      : '<span class="badge badge--swap">🔄 교환</span>';
+  }
+  function statusBadge(c){
+    return c.status === 'done'
+      ? '<span class="badge badge--done">나눔완료</span>'
+      : '<span class="badge badge--open">거래중</span>';
+  }
+
+  function couponCardHTML(c){
+    const pct = Math.round((c.stamps / c.total) * 100);
+    return '<article class="coupon-card glass' + (c.status === 'done' ? ' is-done' : '') + '" data-coupon="' + c.id + '" role="button" tabindex="0" aria-label="' + esc(c.store) + ' 쿠폰 상세 보기">'
+      + thumbHTML(c)
+      + '<div class="c-body">'
+      +   '<div class="c-top">'
+      +     '<h3 class="c-store">' + esc(c.store) + (c.mine ? ' <span class="mine-tag">내 쿠폰</span>' : '') + '</h3>'
+      +     '<button class="heart' + (c.liked ? ' is-on' : '') + '" type="button" data-act="like" data-id="' + c.id + '" aria-label="' + (c.liked ? '찜 취소' : '찜하기') + '" aria-pressed="' + (c.liked ? 'true' : 'false') + '">' + (c.liked ? '♥' : '♡') + '</button>'
+      +   '</div>'
+      +   '<p class="c-meta">' + esc(c.dong) + ' · ' + timeAgo(c.createdAt) + '</p>'
+      +   '<div class="bar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>'
+      +   '<p class="c-stamp-txt">' + stampSummary(c) + '</p>'
+      +   '<div class="dots" aria-hidden="true">' + dotsHTML(c.total, c.stamps) + '</div>'
+      +   '<div class="c-badges">' + typeBadge(c) + statusBadge(c) + '</div>'
+      + '</div>'
+      + '</article>';
+  }
+
+  function miniRowHTML(c, mode){
+    const cat = catOf(c);
+    const sub = mode === 'done'
+      ? (esc(c.dong) + ' · ' + (c.completedAt ? timeAgo(c.completedAt) + ' 완료' : '나눔완료'))
+      : (esc(c.dong) + ' · ' + cat.name + ' · ' + timeAgo(c.createdAt));
+    const badge = c.status === 'done'
+      ? '<span class="badge badge--done">나눔완료</span>'
+      : (c.type === 'give' ? '<span class="badge badge--give">💝 기부</span>' : '<span class="badge badge--swap">🔄 교환</span>');
+    return '<button class="mini-row" type="button" data-coupon="' + c.id + '">'
+      + thumbHTML(c, 'thumb--xs')
+      + '<span class="mini-body"><b>' + esc(c.store) + '</b><small>' + sub + '</small></span>'
+      + badge
+      + '</button>';
+  }
+
+  function detailHTML(c){
+    const cat = catOf(c);
+    const typeLabel = c.type === 'give' ? '💝 무료 기부' : '🔄 쿠폰 교환';
+    const pct = Math.round((c.stamps / c.total) * 100);
+    const heroInner = c.photo
+      ? '<img src="' + c.photo + '" alt="' + esc(c.store) + ' 쿠폰 사진">'
+      : '<span class="sd-emoji">' + cat.emoji + '</span>';
+    const heroStyle = c.photo ? '' : ' style="--g1:' + cat.grad[0] + ';--g2:' + cat.grad[1] + '"';
+    const hero = '<div class="sd-hero"' + heroStyle + '>' + heroInner
+      + '<span class="badge sd-badge-l ' + (c.type === 'give' ? 'badge--give' : 'badge--swap') + '">' + typeLabel + '</span>'
+      + '<span class="badge sd-badge-r ' + (c.status === 'done' ? 'badge--done' : 'badge--open') + '">' + (c.status === 'done' ? '나눔완료' : '거래중') + '</span>'
+      + '</div>';
+    const infoRows =
+        '<div class="sd-row"><span class="sd-label">거래 방식</span><span class="sd-val">' + typeLabel + '</span></div>'
+      + (c.type === 'swap' ? '<div class="sd-row"><span class="sd-label">교환 희망</span><span class="sd-val">' + esc(c.want || '동네 다른 쿠폰') + '</span></div>' : '')
+      + '<div class="sd-row"><span class="sd-label">올린 이웃</span><span class="sd-val">' + (c.mine ? '나 (내 쿠폰)' : esc(c.owner || '동네 이웃')) + '</span></div>'
+      + '<div class="sd-row"><span class="sd-label">상태</span><span class="sd-val">' + (c.status === 'done' ? '나눔완료' : '거래중') + '</span></div>';
+    const memo = c.memo ? '<div class="sd-memo"><span class="sd-label">한 줄 메모</span><p>“' + esc(c.memo) + '”</p></div>' : '';
+    return hero
+      + '<div class="sd-head"><h2 id="sheetTitle">' + esc(c.store) + '</h2><p class="sd-meta">' + esc(c.dong) + ' · ' + cat.name + ' · ' + timeAgo(c.createdAt) + ' 올림</p></div>'
+      + '<div class="sd-stamp-panel">'
+      +   '<div class="sd-stamp-top"><span class="sd-label">도장 현황</span><b>' + stampSummary(c) + '</b></div>'
+      +   '<div class="bar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>'
+      +   '<div class="sd-board" aria-hidden="true">' + boardHTML(c.total, c.stamps) + '</div>'
+      + '</div>'
+      + '<div class="sd-info">' + infoRows + '</div>'
+      + memo
+      + sheetActionsHTML(c);
+  }
+
+  function sheetActionsHTML(c){
+    const chat = S.chats[c.id] && S.chats[c.id].messages && S.chats[c.id].messages.length ? S.chats[c.id] : null;
+    const likeBtn = !c.mine
+      ? '<button class="btn-outline' + (c.liked ? ' is-on' : '') + '" type="button" data-act="like" data-id="' + c.id + '" aria-pressed="' + (c.liked ? 'true' : 'false') + '">' + (c.liked ? '♥ 찜했어요' : '♡ 찜하기') + '</button>'
+      : '';
+    if(c.mine){
+      if(c.status === 'done'){
+        if(chat) return '<div class="sheet-actions"><button class="btn-primary" type="button" data-act="chat" data-id="' + c.id + '">💬 대화 보기</button></div>';
+        return '<div class="sheet-actions"><button class="btn-primary" type="button" disabled>나눔완료된 쿠폰이에요</button></div>';
+      }
+      const chatBtn = chat ? '<button class="btn-outline" type="button" data-act="chat" data-id="' + c.id + '">💬 대화 보기</button>' : '';
+      return '<div class="sheet-actions"><button class="btn-primary" type="button" data-act="complete-own" data-id="' + c.id + '">✅ 나눔 완료로 표시</button>' + chatBtn + '</div>';
+    }
+    if(c.status === 'done'){
+      if(chat) return '<div class="sheet-actions"><button class="btn-primary" type="button" data-act="chat" data-id="' + c.id + '">💬 대화 보기</button>' + likeBtn + '</div>';
+      return '<div class="sheet-actions"><button class="btn-primary" type="button" disabled>나눔이 끝난 쿠폰이에요</button>' + likeBtn + '</div>';
+    }
+    return '<div class="sheet-actions"><button class="btn-primary" type="button" data-act="chat" data-id="' + c.id + '">💬 메시지로 직거래하기</button>' + likeBtn + '</div>';
+  }
+
+  function miniCouponHTML(c){
+    return thumbHTML(c, 'thumb--sm')
+      + '<div class="cr-c-info"><b>' + esc(c.store) + '</b><small>' + esc(c.dong) + ' · 도장 ' + stampSummary(c) + '</small></div>'
+      + statusBadge(c);
+  }
+
+  function messageHTML(m, c){
+    if(m.from === 'system') return '<div class="msg-sys">' + esc(m.text) + '</div>';
+    if(m.from === 'me'){
+      return '<div class="msg-row is-me"><div class="bubble">' + esc(m.text) + '</div><time>' + fmtTime(m.ts) + '</time></div>';
+    }
+    return '<div class="msg-row is-them"><span class="msg-avatar" aria-hidden="true">' + catOf(c).emoji + '</span><div class="bubble">' + esc(m.text) + '</div><time>' + fmtTime(m.ts) + '</time></div>';
+  }
+
+  /* ================= 렌더 ================= */
+  function filteredCoupons(){
+    const q = U.q.trim().toLowerCase();
+    return S.coupons.filter(c => {
+      if(U.dong !== '전체 동네' && c.dong !== U.dong) return false;
+      if(U.type !== 'all' && c.type !== U.type) return false;
+      if(U.cat !== 'all' && c.cat !== U.cat) return false;
+      if(q){
+        const hay = [c.store, c.memo, c.want, c.dong, catOf(c).name, c.type === 'give' ? '무료기부 기부' : '교환'].join(' ').toLowerCase();
+        if(hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+  }
+
+  function syncFilterChips(){
+    document.querySelectorAll('#typeChips .chip').forEach(b => {
+      const on = b.dataset.type === U.type;
+      b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('#catChips .chip').forEach(b => {
+      const on = b.dataset.cat === U.cat;
+      b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function renderFeed(){
+    syncFilterChips();
+    const list = filteredCoupons();
+    $('feedTitle').textContent = (U.dong === '전체 동네' ? '전체 동네' : U.dong) + ' 쿠폰';
+    $('feedCount').textContent = list.length + '개';
+    const box = $('feedList');
+    if(!list.length){
+      box.innerHTML = '<div class="empty glass"><span class="empty-emoji" aria-hidden="true">🎫</span>'
+        + '<p>조건에 맞는 종이 쿠폰이 없어요</p>'
+        + '<span class="empty-sub">다른 동네나 거래유형을 골라 보세요</span>'
+        + '<button class="btn-outline" type="button" data-act="reset-filter">필터 초기화</button></div>';
+    } else {
+      box.innerHTML = list.map(couponCardHTML).join('');
+    }
+  }
+
+  function lastTs(ch){
+    const ms = ch.messages || [];
+    return ms.length ? ms[ms.length - 1].ts : 0;
+  }
+
+  function renderChatList(){
+    const chats = Object.values(S.chats).filter(ch => ch.messages && ch.messages.length);
+    chats.sort((a, b) => lastTs(b) - lastTs(a));
+    $('chatCount').textContent = chats.length + '건';
+    const box = $('chatItems');
+    if(!chats.length){
+      box.innerHTML = '<div class="empty glass"><span class="empty-emoji" aria-hidden="true">💬</span>'
+        + '<p>아직 진행 중인 대화가 없어요</p>'
+        + '<span class="empty-sub">쿠폰 상세에서 “메시지로 직거래하기”를 눌러 보세요</span>'
+        + '<button class="btn-outline" type="button" data-goto="feed">동네 피드 보러 가기</button></div>';
+      return;
+    }
+    box.innerHTML = chats.map(ch => {
+      const c = S.coupons.find(x => x.id === ch.couponId);
+      if(!c) return '';
+      const last = ch.messages[ch.messages.length - 1];
+      const preview = (last.from === 'me' ? '나: ' : '') + last.text;
+      return '<button class="chat-row glass' + (ch.unread ? ' has-unread' : '') + '" type="button" data-open-chat="' + c.id + '">'
+        + thumbHTML(c, 'thumb--sm')
+        + '<span class="chat-body">'
+        +   '<span class="chat-top"><b>' + esc(c.store) + '</b><time>' + timeAgo(last.ts) + '</time></span>'
+        +   '<span class="chat-last">' + esc(preview) + '</span>'
+        +   '<span class="chat-tags"><span class="badge ' + (c.status === 'done' ? 'badge--done' : 'badge--open') + '">' + (c.status === 'done' ? '나눔완료' : '거래중') + '</span><span class="chat-stamps">도장 ' + c.stamps + ' / ' + c.total + '개</span></span>'
+        + '</span>'
+        + (ch.unread ? '<span class="unread" aria-label="안 읽은 메시지 ' + ch.unread + '개">' + ch.unread + '</span>' : '')
+        + '</button>';
+    }).join('');
+  }
+
+  function renderMe(){
+    const mine = S.coupons.filter(c => c.mine);
+    const liked = S.coupons.filter(c => c.liked);
+    const done = S.coupons.filter(c => c.completedByMe).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
+    $('savedCount').textContent = S.stats.saved;
+    $('tileMine').textContent = mine.length;
+    $('tileLiked').textContent = liked.length;
+    $('tileDone').textContent = done.length;
+    $('mineCount').textContent = mine.length;
+    $('likedCount').textContent = liked.length;
+    $('doneCount').textContent = done.length;
+
+    $('mineList').innerHTML = mine.length
+      ? mine.map(c => miniRowHTML(c, 'mine')).join('')
+      : '<div class="list-empty glass">아직 올린 쿠폰이 없어요. 첫 종이 쿠폰을 동네에 올려 보세요.<br><button class="btn-outline" type="button" data-goto="post">＋ 쿠폰 올리기</button></div>';
+    $('likedList').innerHTML = liked.length
+      ? liked.map(c => miniRowHTML(c, 'liked')).join('')
+      : '<div class="list-empty glass">마음에 드는 쿠폰에 ♥를 눌러 모아 보세요.</div>';
+    $('doneList').innerHTML = done.length
+      ? done.map(c => miniRowHTML(c, 'done')).join('')
+      : '<div class="list-empty glass">직거래 채팅에서 “🤝 거래 완료”를 누르면 여기에 기록돼요.</div>';
+  }
+
+  function renderPostPreview(){
+    const cat = CATS[F.cat] || CATS.etc;
+    const storeInput = $('postStore');
+    const store = (storeInput && storeInput.value || '').trim() || '가게 이름';
+    const pv = $('postPreview');
+    if(F.photo){
+      pv.innerHTML = '<img src="' + F.photo + '" alt="첨부한 쿠폰 사진 미리보기"><span class="thumb-count">' + F.stamps + '/' + F.total + '</span>';
+    } else {
+      pv.style.setProperty('--g1', cat.grad[0]);
+      pv.style.setProperty('--g2', cat.grad[1]);
+      pv.style.setProperty('--tink', cat.ink);
+      pv.innerHTML = '<span class="pv-store">' + esc(store) + '</span><span class="thumb-emoji">' + cat.emoji + '</span><span class="thumb-count">' + F.stamps + '/' + F.total + '</span>';
+    }
+    $('photoRemove').hidden = !F.photo;
+  }
+
+  function renderPost(){
+    document.querySelectorAll('[data-post-cat]').forEach(b => {
+      const on = b.dataset.postCat === F.cat;
+      b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('#totalChips .chip').forEach(b => {
+      const on = Number(b.dataset.total) === F.total;
+      b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('#postType .type-opt').forEach(b => {
+      const on = b.dataset.ptype === F.type;
+      b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    $('wantWrap').hidden = F.type !== 'swap';
+    $('postCount').innerHTML = F.stamps + '<small>/ ' + F.total + '개</small>';
+    $('stampMinus').disabled = F.stamps <= 0;
+    $('stampPlus').disabled = F.stamps >= F.total;
+    let bh = '';
+    for(let i = 0; i < F.total; i++){
+      const n = i + 1, on = i < F.stamps;
+      bh += '<button type="button" class="sb-cell' + (on ? ' is-on' : '') + '" data-cell="' + n + '" aria-label="도장 ' + n + '개" aria-pressed="' + (on ? 'true' : 'false') + '">✓</button>';
+    }
+    $('postBoard').innerHTML = bh;
+    renderPostPreview();
+  }
+
+  function renderTabbar(){
+    document.querySelectorAll('.tab').forEach(t => {
+      const on = t.dataset.tab === U.view;
+      t.classList.toggle('is-on', on);
+      if(on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+    });
+    const unread = Object.values(S.chats).reduce((n, ch) => n + (ch.unread || 0), 0);
+    const badge = $('tabBadge');
+    badge.hidden = !unread;
+    badge.textContent = unread > 9 ? '9+' : String(unread);
+  }
+
+  function renderAll(){
+    $('dongSelect').value = U.dong;
+    $('hdrStatNum').textContent = S.stats.saved;
+    renderFeed();
+    renderChatList();
+    renderMe();
+    renderPost();
+    renderTabbar();
+    if(!$('chatRoom').hidden) renderChatRoom();
+  }
+
+  /* ================= 뷰 전환 ================= */
+  function goTab(tab){
+    if(['feed', 'post', 'chat', 'me'].indexOf(tab) === -1) return;
+    U.view = tab;
+    document.querySelectorAll('.view').forEach(v => { v.hidden = v.id !== 'view-' + tab; });
+    renderAll();
+    window.scrollTo(0, 0);
+  }
+
+  /* ================= 상세 시트 ================= */
+  function openDetail(id){
+    const c = S.coupons.find(x => x.id === id);
+    if(!c) return;
+    U.sheetId = id;
+    sheetReturnFocus = document.activeElement;
+    $('sheetBody').innerHTML = detailHTML(c);
+    $('sheetBackdrop').hidden = false;
+    try{ $('sheetClose').focus(); }catch(err){}
+  }
+
+  function closeSheet(){
+    U.sheetId = null;
+    $('sheetBackdrop').hidden = true;
+    $('sheetBody').innerHTML = '';
+    if(sheetReturnFocus && typeof sheetReturnFocus.focus === 'function'){
+      try{ sheetReturnFocus.focus(); }catch(err){}
+    }
+    sheetReturnFocus = null;
+  }
+
+  function refreshSheet(){
+    if(!U.sheetId) return;
+    const c = S.coupons.find(x => x.id === U.sheetId);
+    if(!c){ closeSheet(); return; }
+    $('sheetBody').innerHTML = detailHTML(c);
+  }
+
+  function toggleLike(id){
+    const c = S.coupons.find(x => x.id === id);
+    if(!c) return;
+    c.liked = !c.liked;
+    save();
+    toast(c.liked ? '찜했어요 ♥' : '찜을 풀었어요');
+    renderFeed();
+    renderMe();
+    if(U.sheetId === id) refreshSheet();
+  }
+
+  /* ================= 채팅 ================= */
+  function openChat(id){
+    const c = S.coupons.find(x => x.id === id);
+    if(!c) return;
+    if(!S.chats[id]){
+      const greet = c.type === 'give'
+        ? '안녕하세요! 「' + c.store + '」 쿠폰 나눔 중이에요 😊 편하게 물어보세요!'
+        : '안녕하세요! 「' + c.store + '」 쿠폰 교환 글 보고 오셨죠? 😊 어떤 쿠폰 갖고 계세요?';
+      S.chats[id] = { couponId:id, unread:0, replies:0, messages:[{ from:'them', text: greet, ts: Date.now() }] };
+    }
+    S.chats[id].unread = 0;
+    U.chatId = id;
+    save();
+    closeSheet();
+    $('chatRoom').hidden = false;
+    document.body.classList.add('no-scroll');
+    renderChatRoom();
+    renderTabbar();
+    renderChatList();
+    requestAnimationFrame(scrollChatToEnd);
+  }
+
+  function closeChat(){
+    $('chatRoom').hidden = true;
+    document.body.classList.remove('no-scroll');
+    U.chatId = null;
+    renderAll();
+  }
+
+  function scrollChatToEnd(){
+    const m = $('crMsgs');
+    if(m) m.scrollTop = m.scrollHeight;
+  }
+
+  function renderChatRoom(){
+    const id = U.chatId;
+    if(!id) return;
+    const c = S.coupons.find(x => x.id === id);
+    const ch = S.chats[id];
+    if(!c || !ch) return;
+    $('crSub').textContent = c.store + ' · ' + c.dong;
+    $('crCoupon').innerHTML = miniCouponHTML(c);
+    const doneBtn = $('crDone');
+    const isDone = c.status === 'done';
+    doneBtn.disabled = isDone;
+    doneBtn.textContent = isDone ? '✅ 완료됨' : '🤝 거래 완료';
+    let html = ch.messages.map(m => messageHTML(m, c)).join('');
+    if(pending[id]){
+      html += '<div class="msg-row is-them typing"><span class="msg-avatar" aria-hidden="true">' + catOf(c).emoji + '</span><div class="bubble"><i></i><i></i><i></i></div></div>';
+    }
+    $('crMsgs').innerHTML = html;
+  }
+
+  function pickReply(c, text, ch){
+    const t = String(text || '').toLowerCase();
+    const isGift = c.type === 'give';
+    if(/고마|감사|thank/.test(t)){
+      return isGift
+        ? pick(['나눠 주셔서 제가 더 감사하죠 🙏', '이런 쿠폰 주셔서 고마워요! 잘 쓸게요 😊'])
+        : pick(['네, 감사해요! 좋은 쿠폰으로 바꿔 주셔서 고마워요 🙏', '오히려 제가 고맙죠 😊']);
+    }
+    if(/지금|오늘|저녁|내일|아침|오전|오후|시|시간|언제|몇/.test(t)){
+      return pick(['좋아요! 그 시간에 맞춰 갈게요 😊', '네, 그때 뵐게요! 늦지 않게 갈게요 🏃', '오케이요! 시간 맞춰서 가게 앞으로 갈게요 ⏰']);
+    }
+    if(/가게|앞|만나|장소|어디|위치|볼까/.test(t)){
+      return pick(['네, 가게 앞이 좋아요! 도착하면 메시지 드릴게요 📍', '좋아요, 가게 앞에서 뵐게요 😊', '가게 입구 쪽이 찾기 쉬워요! 그쪽에서 만나요 👋']);
+    }
+    if(/교환|바꾸|바꿔/.test(t)){
+      return pick(['네, 교환 좋아요! 그 쿠폰이면 충분해요 😊', '좋아요! 쿠폰 상태는 사진처럼 깨끗해요 👍']);
+    }
+    if(/기부|무료|가져|드릴|받/.test(t)){
+      return pick(['네, 아직 남아 있어요! 원하시면 드릴게요 😊', '아직 거래 전이에요. 편하실 때 말씀해 주세요!']);
+    }
+    if(/완료|됐|끝/.test(t)){
+      return pick(['네, 거래 완료 처리할게요! 감사합니다 😊', '좋아요! 좋은 하루 되세요 ✨']);
+    }
+    const generic = isGift
+      ? ['네, 확인했어요 😊 편한 시간에 말씀해 주세요!', '앗 네, 아직 남아 있어요!', '좋아요~ 그렇게 해요 😊', '기다리고 있을게요!']
+      : ['네, 확인했어요 😊', '좋아요~ 그렇게 하시죠!', '앗 네, 알겠습니다 👍', '좋아요! 그 쿠폰이면 괜찮아요 😊'];
+    return generic[(ch.replies || 0) % generic.length];
+  }
+
+  function scheduleReply(id, text){
+    lastUserText[id] = text;
+    if(pending[id]) return;
+    pending[id] = true;
+    const delay = 800 + Math.floor(Math.random() * 400);
+    timers[id] = setTimeout(() => {
+      delete pending[id];
+      delete timers[id];
+      const c = S.coupons.find(x => x.id === id);
+      const ch = S.chats[id];
+      if(!c || !ch) return;
+      const replyText = pickReply(c, lastUserText[id], ch);
+      ch.replies = (ch.replies || 0) + 1;
+      ch.messages.push({ from:'them', text: replyText, ts: Date.now() });
+      const viewing = U.chatId === id && !$('chatRoom').hidden;
+      if(!viewing) ch.unread = (ch.unread || 0) + 1;
+      save();
+      if(viewing){ renderChatRoom(); scrollChatToEnd(); }
+      renderChatList();
+      renderTabbar();
+    }, delay);
+  }
+
+  function sendMessage(text){
+    const id = U.chatId;
+    if(!id) return;
+    const ch = S.chats[id];
+    if(!ch) return;
+    const t = String(text == null ? '' : text).trim();
+    if(!t) return;
+    ch.messages.push({ from:'me', text:t, ts: Date.now() });
+    ch.unread = 0;
+    save();
+    scheduleReply(id, t);
+    renderChatRoom();
+    scrollChatToEnd();
+    renderChatList();
+  }
+
+  function completeDeal(id){
+    const c = S.coupons.find(x => x.id === id);
+    if(!c) return false;
+    if(c.status === 'done'){ toast('이미 나눔완료된 쿠폰이에요'); return false; }
+    c.status = 'done';
+    c.completedByMe = true;
+    c.completedAt = Date.now();
+    S.stats.saved = (S.stats.saved || 0) + 1;
+    if(pending[id]){ clearTimeout(timers[id]); delete timers[id]; delete pending[id]; }
+    const ch = S.chats[id];
+    if(ch && ch.messages){
+      ch.messages.push({ from:'system', text:'🤝 거래가 완료됐어요! 종이 쿠폰 한 장을 살렸어요 ✨', ts: Date.now() });
+    }
+    save();
+    renderAll();
+    if(!$('chatRoom').hidden && U.chatId === id){ renderChatRoom(); scrollChatToEnd(); }
+    refreshSheet();
+    toast('🤝 거래 완료! 종이 쿠폰 1장을 살렸어요 ✨');
+    return true;
+  }
+
+  /* ================= 등록 ================= */
+  function showPostErr(msg, focusId){
+    const e = $('postErr');
+    e.textContent = msg;
+    e.hidden = false;
+    const btn = $('postSubmit');
+    btn.classList.remove('is-shake');
+    void btn.offsetWidth;
+    btn.classList.add('is-shake');
+    if(focusId){ try{ $(focusId).focus(); }catch(err){} }
+  }
+
+  function resetPostForm(){
+    const dong = (U.dong && U.dong !== '전체 동네') ? U.dong : '시지동';
+    F = { photo:null, cat:'cafe', total:10, stamps:3, type:'give' };
+    $('postStore').value = '';
+    $('postWant').value = '';
+    $('postMemo').value = '';
+    $('postDong').value = dong;
+    $('photoInput').value = '';
+    $('postErr').hidden = true;
+    renderPost();
+  }
+
+  function shrinkImage(file, maxDim, quality){
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('read'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          try{
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            const cv = document.createElement('canvas');
+            cv.width = w; cv.height = h;
+            const ctx = cv.getContext('2d');
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(cv.toDataURL('image/jpeg', quality));
+          }catch(err){ reject(err); }
+        };
+        img.onerror = () => reject(new Error('img'));
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function submitPost(){
+    const store = $('postStore').value.trim();
+    const want = $('postWant').value.trim();
+    const memo = $('postMemo').value.trim();
+    const dong = $('postDong').value || '시지동';
+    $('postErr').hidden = true;
+    if(!store){ showPostErr('가게 이름을 적어 주세요.', 'postStore'); return; }
+    if(F.type === 'swap' && !want){ showPostErr('교환하고 싶은 쿠폰(가게/업종)을 적어 주세요.', 'postWant'); return; }
+    const c = {
+      id: uid(), store, dong, cat:F.cat, total:F.total, stamps:F.stamps,
+      type:F.type, want: F.type === 'swap' ? want : '', memo,
+      owner:'나', mine:true, liked:false, photo:F.photo,
+      status:'open', completedByMe:false, completedAt:null, createdAt: Date.now()
+    };
+    S.coupons.unshift(c);
+    save();
+    resetPostForm();
+    U.dong = dong; U.type = 'all'; U.cat = 'all'; U.q = '';
+    $('feedSearch').value = '';
+    $('searchClear').hidden = true;
+    goTab('feed');
+    toast('쿠폰을 올렸어요! 동네 이웃이 볼 수 있어요 ✨');
+  }
+
+  function resetAll(){
+    Object.keys(timers).forEach(k => clearTimeout(timers[k]));
+    Object.keys(pending).forEach(k => delete pending[k]);
+    Object.keys(lastUserText).forEach(k => delete lastUserText[k]);
+    S = seedState();
+    save();
+    U.dong = '시지동'; U.type = 'all'; U.cat = 'all'; U.q = '';
+    U.sheetId = null; U.chatId = null;
+    closeSheet();
+    $('chatRoom').hidden = true;
+    document.body.classList.remove('no-scroll');
+    $('feedSearch').value = '';
+    $('searchClear').hidden = true;
+    resetPostForm();
+    renderAll();
+    toast('처음 샘플 상태로 되돌렸어요');
+  }
+
+  /* ================= 이벤트 연결 ================= */
+  function wire(){
+    // 헤더 동네 선택
+    $('dongSelect').addEventListener('change', e => {
+      U.dong = e.target.value;
+      renderFeed();
+    });
+
+    // 검색
+    const search = $('feedSearch');
+    search.addEventListener('input', () => {
+      U.q = search.value;
+      $('searchClear').hidden = !search.value;
+      renderFeed();
+    });
+    $('searchClear').addEventListener('click', () => {
+      search.value = ''; U.q = ''; $('searchClear').hidden = true; renderFeed(); search.focus();
+    });
+
+    // 거래유형 / 업종 필터
+    $('typeChips').addEventListener('click', e => {
+      const b = e.target.closest('[data-type]'); if(!b) return;
+      U.type = b.dataset.type; renderFeed();
+    });
+    $('catChips').addEventListener('click', e => {
+      const b = e.target.closest('[data-cat]'); if(!b) return;
+      U.cat = b.dataset.cat; renderFeed();
+    });
+
+    // 피드 카드 / 찜 / 빈 상태 필터 초기화
+    const feedList = $('feedList');
+    feedList.addEventListener('click', e => {
+      const reset = e.target.closest('[data-act="reset-filter"]');
+      if(reset){
+        U.dong = '전체 동네'; U.type = 'all'; U.cat = 'all'; U.q = '';
+        search.value = ''; $('searchClear').hidden = true;
+        renderAll();
+        return;
+      }
+      const like = e.target.closest('[data-act="like"]');
+      if(like){ e.stopPropagation(); toggleLike(like.dataset.id); return; }
+      const card = e.target.closest('[data-coupon]');
+      if(card) openDetail(card.dataset.coupon);
+    });
+    feedList.addEventListener('keydown', e => {
+      if((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('coupon-card')){
+        e.preventDefault();
+        openDetail(e.target.dataset.coupon);
+      }
+    });
+
+    // 하단 탭
+    document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => goTab(t.dataset.tab)));
+
+    // 상세 시트
+    $('sheetBackdrop').addEventListener('click', e => {
+      if(e.target === $('sheetBackdrop')) closeSheet();
+    });
+    $('sheetClose').addEventListener('click', closeSheet);
+    $('sheetBody').addEventListener('click', e => {
+      const btn = e.target.closest('[data-act]'); if(!btn) return;
+      const act = btn.dataset.act;
+      const id = btn.dataset.id || U.sheetId;
+      if(act === 'chat') openChat(id);
+      else if(act === 'like') toggleLike(id);
+      else if(act === 'complete-own') completeDeal(id);
+    });
+
+    // 채팅 목록
+    $('chatItems').addEventListener('click', e => {
+      const row = e.target.closest('[data-open-chat]');
+      if(row){ openChat(row.dataset.openChat); return; }
+      const go = e.target.closest('[data-goto]');
+      if(go){ goTab(go.dataset.goto); }
+    });
+
+    // 내 정보 목록 / 초기화
+    $('view-me').addEventListener('click', e => {
+      const goto = e.target.closest('[data-goto]');
+      if(goto){ goTab(goto.dataset.goto); return; }
+      if(e.target.closest('#resetBtn')){ resetAll(); return; }
+      const row = e.target.closest('[data-coupon]');
+      if(row) openDetail(row.dataset.coupon);
+    });
+
+    // 등록 폼
+    document.querySelectorAll('[data-post-cat]').forEach(b => b.addEventListener('click', () => {
+      F.cat = b.dataset.postCat; renderPost();
+    }));
+    $('totalChips').addEventListener('click', e => {
+      const b = e.target.closest('[data-total]'); if(!b) return;
+      F.total = Number(b.dataset.total);
+      F.stamps = Math.min(F.stamps, F.total);
+      renderPost();
+    });
+    $('stampMinus').addEventListener('click', () => { F.stamps = Math.max(0, F.stamps - 1); renderPost(); });
+    $('stampPlus').addEventListener('click', () => { F.stamps = Math.min(F.total, F.stamps + 1); renderPost(); });
+    $('postBoard').addEventListener('click', e => {
+      const b = e.target.closest('[data-cell]'); if(!b) return;
+      const n = Number(b.dataset.cell);
+      F.stamps = (F.stamps === n) ? n - 1 : n;
+      renderPost();
+    });
+    $('postType').addEventListener('click', e => {
+      const b = e.target.closest('[data-ptype]'); if(!b) return;
+      F.type = b.dataset.ptype;
+      $('postErr').hidden = true;
+      renderPost();
+    });
+    $('postStore').addEventListener('input', renderPostPreview);
+    $('photoInput').addEventListener('change', async e => {
+      const file = e.target.files && e.target.files[0];
+      if(!file) return;
+      try{
+        const dataUrl = await shrinkImage(file, 720, 0.82);
+        F.photo = dataUrl;
+        renderPostPreview();
+      }catch(err){
+        toast('사진을 읽지 못했어요. 다른 사진으로 해 주세요.');
+      }
+      e.target.value = '';
+    });
+    $('photoRemove').addEventListener('click', () => {
+      F.photo = null;
+      $('photoInput').value = '';
+      renderPostPreview();
+    });
+    $('postSubmit').addEventListener('click', submitPost);
+    $('postWant').addEventListener('input', () => { $('postErr').hidden = true; });
+
+    // 채팅방
+    $('crBack').addEventListener('click', closeChat);
+    $('crDone').addEventListener('click', () => { if(U.chatId) completeDeal(U.chatId); });
+    $('crQuick').addEventListener('click', e => {
+      const b = e.target.closest('[data-quick]'); if(!b) return;
+      sendMessage(b.dataset.quick);
+    });
+    $('crForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const inp = $('crInput');
+      const v = inp.value;
+      if(!v.trim()) return;
+      inp.value = '';
+      sendMessage(v);
+    });
+
+    // ESC
+    document.addEventListener('keydown', e => {
+      if(e.key !== 'Escape') return;
+      if(!$('sheetBackdrop').hidden) closeSheet();
+      else if(!$('chatRoom').hidden) closeChat();
+    });
+  }
+
+  /* ================= 시작 ================= */
+  function init(){
+    S = load();
+    if(!localStorage.getItem(STORAGE_KEY)) save();
+    wire();
+    document.querySelectorAll('.view').forEach(v => { v.hidden = v.id !== 'view-feed'; });
+    renderAll();
+  }
+
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
