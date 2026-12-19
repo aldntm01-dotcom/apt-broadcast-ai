@@ -339,7 +339,7 @@
       <button id="generateBtn" class="btn-primary btn-generate" type="button" aria-busy="false">
         <svg class="ico-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l1.9 4.6 4.6 1.9-4.6 1.9L12 16.2l-1.9-4.6-4.6-1.9 4.6-1.9z"/><path d="M19 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>
         <span class="spinner" aria-hidden="true"></span>
-        <span id="generateBtnText">대신 말해줘</span>
+        <span id="generateBtnText">이쁜말 만들기</span>
       </button>
       <p id="genHint" class="hint" role="status" aria-live="polite" hidden></p>
     </div>
@@ -884,7 +884,7 @@
     el.generateBtn.disabled = !!b;
     el.generateBtn.classList.toggle('is-loading', !!b);
     el.generateBtn.setAttribute('aria-busy', b ? 'true' : 'false');
-    el.generateBtnText.textContent = b ? '문장 짓는 중…' : '대신 말해줘';
+    el.generateBtnText.textContent = b ? '문장 짓는 중…' : '이쁜말 만들기';
     el.regenBtn.disabled = !!b;
     el.regenBtnText.textContent = b ? '짓는 중…' : '다시 만들기';
     el.resultCard.classList.toggle('is-loading', !!b && !el.resultCard.hidden);
