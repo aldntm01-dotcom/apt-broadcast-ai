@@ -1,0 +1,1614 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="다빈다 — 카메라로 비추는 앞을 바로 말해 주는 시각장애인용 비전 AI 안내 웹앱. 주변·길 안내, 글자·물건 읽기, 자동 안내, 질문하기.">
+<meta name="color-scheme" content="dark">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#05070C">
+<title>다빈다</title>
+<!-- 아이폰 Safari [홈 화면에 추가] 로 열면 앱처럼 보이게 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="다빈다">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root{
+    color-scheme: dark;
+    --bg:#05070C; --panel:#10151F; --panel-2:#1A2232;
+    --line:#2A3547; --line-2:#3A4760;
+    --ink:#FFFFFF; --ink-2:#D5DCE8; --sub:#A9B4C4; --muted:#7C8798;
+    --amber:#FFD60A; --amber-ink:#111100;
+    --cyan:#22E1FF; --cyan-ink:#00141A;
+    --green:#32D74B; --green-ink:#04130A;
+    --purple:#D0A9FF; --red:#FF453A;
+    --font:"Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR",sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none !important}
+  html,body{margin:0;padding:0;background:var(--bg)}
+  html{-webkit-text-size-adjust:100%}
+  body{font-family:var(--font);font-size:15px;line-height:1.45;color:var(--ink);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+    padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);overscroll-behavior-y:none}
+  button,input,textarea{font-family:inherit;color:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:4px solid var(--amber);outline-offset:2px}
+  ::selection{background:rgba(255,214,10,.35)}
+
+  .app{position:relative;max-width:430px;margin:0 auto;min-height:100vh;overflow-x:clip;background:var(--bg)}
+  @media (min-width:600px){.app{box-shadow:0 0 0 1px #16202F,0 26px 80px rgba(0,0,0,.55)}}
+
+  /* ---------- header ---------- */
+  .hdr{position:sticky;top:0;z-index:30;background:var(--bg);border-bottom:2px solid #1E2A3D;padding-top:env(safe-area-inset-top)}
+  .hdr-in{display:flex;align-items:center;gap:8px;height:60px;padding:0 12px}
+  .brand-mark{flex:none;width:38px;height:38px;border-radius:11px;overflow:hidden;box-shadow:0 0 0 2px #223046}
+  .brand-mark svg{display:block;width:100%;height:100%}
+  .brand{min-width:0}
+  .brand h1{margin:0;font-size:28px;font-weight:900;letter-spacing:-.03em;line-height:1;color:#fff;white-space:nowrap}
+  .hc-badge{flex:none;font-size:11.5px;font-weight:900;color:var(--cyan-ink);background:var(--cyan);padding:4px 8px;border-radius:999px;white-space:nowrap;letter-spacing:-.02em}
+  .key-btn{margin-left:auto;flex:none;height:40px;padding:0 13px;border-radius:999px;border:2px solid #FF9F0A;background:#2B1608;color:#FFC66B;font-size:14.5px;font-weight:900;white-space:nowrap;transition:.15s}
+  .key-btn:active{transform:scale(.96)}
+  .key-btn.is-auth{background:#0C2A1A;border-color:var(--green);color:#8CF29C}
+
+  /* ---------- layout ---------- */
+  .main{display:flex;flex-direction:column;gap:9px;padding:10px 12px calc(14px + env(safe-area-inset-bottom))}
+
+  /* ---------- camera stage ---------- */
+  .cam-card{position:relative;height:clamp(150px,22vh,220px);border-radius:18px;overflow:hidden;background:#0B0F18;border:2px solid var(--line);transition:border-color .2s, box-shadow .2s}
+  .cam-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;display:block}
+  .cam-state{position:absolute;left:8px;bottom:8px;max-width:58%;font-size:12.5px;font-weight:800;padding:4px 9px;border-radius:999px;background:rgba(0,0,0,.78);color:#E9EEF7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cam-photo-btn{z-index:2;position:absolute;right:8px;top:8px;min-height:42px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;background:rgba(0,0,0,.80);border:2px solid #FFFFFF;color:#fff;font-size:13.5px;font-weight:900;cursor:pointer;white-space:nowrap}
+  .cam-photo-btn:active{transform:scale(.96)}
+  .cam-photo-btn input{font-size:16px}
+  .cam-error{z-index:1;position:absolute;inset:0;background:rgba(5,7,12,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px 14px;text-align:center}
+  .cam-error p{margin:0;font-size:14px;font-weight:800;color:var(--amber);line-height:1.4}
+  .cam-retry{min-height:40px;padding:0 14px;border-radius:999px;background:var(--amber);color:var(--amber-ink);font-weight:900;font-size:14px;border:0}
+  .auto-pill{position:absolute;left:8px;top:8px;padding:4px 10px;border-radius:999px;background:var(--green);color:var(--green-ink);font-size:12.5px;font-weight:900;letter-spacing:-.01em}
+  .cam-card.is-auto{border-color:var(--green);box-shadow:0 0 0 3px rgba(50,215,75,.30)}
+  .stride-chip{z-index:2;position:absolute;right:8px;bottom:8px;min-height:36px;display:inline-flex;align-items:center;gap:4px;padding:0 11px;border-radius:999px;border:2px solid var(--cyan);background:rgba(0,0,0,.80);color:var(--cyan);font-size:13px;font-weight:900;white-space:nowrap}
+  .stride-chip:active{transform:scale(.96)}
+
+  /* ---------- huge buttons ---------- */
+  .big-grid{display:flex;flex-direction:column;gap:10px}
+  .big-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:92px;padding:8px 12px;border:0;border-radius:20px;font-size:28px;font-weight:900;letter-spacing:-.035em;line-height:1.15;transition:.12s;white-space:nowrap}
+  .big-btn .big-ico{font-size:30px;line-height:1}
+  .big-btn--walk{background:var(--amber);color:var(--amber-ink);box-shadow:0 8px 22px rgba(255,214,10,.20)}
+  .big-btn--read{background:var(--cyan);color:var(--cyan-ink);box-shadow:0 8px 22px rgba(34,225,255,.16)}
+  .big-btn:active{transform:scale(.985)}
+  .big-btn.is-busy{outline:4px solid #fff;outline-offset:2px;animation:pulse 1s infinite}
+  @keyframes pulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.25)}}
+  .big-btn:disabled{opacity:.4}
+
+  /* ---------- secondary actions ---------- */
+  .sec-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .sec-btn{display:flex;align-items:center;justify-content:center;gap:5px;min-height:58px;padding:4px 6px;border-radius:16px;border:2px solid #55627A;background:var(--panel-2);color:#fff;font-size:17.5px;font-weight:900;letter-spacing:-.03em;white-space:nowrap}
+  .sec-btn:active{transform:scale(.97)}
+  .sec-btn--auto.is-on{background:var(--green);color:var(--green-ink);border-color:var(--green)}
+  .sec-btn--ask{background:#2A1F47;border-color:var(--purple);color:#F1E6FF}
+  .state-pill{flex:none;font-size:11.5px;font-weight:900;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.18)}
+  .sec-btn--auto.is-on .state-pill{background:rgba(0,0,0,.20)}
+
+  /* ---------- voice toggle ---------- */
+  .voice-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .vbtn{min-height:46px;padding:4px 4px;border-radius:14px;border:2px solid var(--line-2);background:#0F141E;color:#C6D0DF;font-size:15px;font-weight:900;letter-spacing:-.035em;white-space:nowrap}
+  .vbtn.is-on{background:#FFFFFF;color:var(--bg);border-color:#fff}
+  .vbtn:active{transform:scale(.97)}
+
+  /* ---------- result ---------- */
+  .result-card{display:flex;flex-direction:column;gap:8px;border-radius:18px;border:2px solid var(--line);background:var(--panel);padding:10px 12px 12px;transition:border-color .15s, box-shadow .15s}
+  .result-card.is-speaking{border-color:var(--amber);box-shadow:0 0 0 3px rgba(255,214,10,.20)}
+  .res-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:20px}
+  .res-mode{font-size:14.5px;font-weight:900;color:var(--amber);letter-spacing:-.02em;white-space:nowrap}
+  .res-mode.is-busy{color:var(--cyan)}
+  .res-meta{font-size:12px;font-weight:700;color:#9AA7B8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .result-text{margin:0;font-size:30px;line-height:1.32;font-weight:900;letter-spacing:-.035em;color:#fff;min-height:80px;word-break:keep-all;overflow-wrap:anywhere}
+  .res-hint{margin:0;padding:8px 10px;border-radius:10px;background:#2B1608;border:1px solid #FF9F0A;color:#FFC66B;font-size:13.5px;font-weight:800;line-height:1.4}
+  .res-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .res-btn{min-height:56px;border-radius:14px;font-size:19px;font-weight:900;letter-spacing:-.03em;border:2px solid var(--line-2);background:var(--panel-2);color:#fff;white-space:nowrap}
+  .res-btn:active{transform:scale(.97)}
+  .res-btn--replay{background:var(--amber);color:var(--amber-ink);border-color:var(--amber)}
+  .res-btn--stop{background:#3A1210;color:#FFB4AE;border-color:var(--red)}
+  .res-btn:disabled{opacity:.35}
+
+  /* ---------- sheets ---------- */
+  .sheet-wrap{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center}
+  .sheet-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.74)}
+  .sheet{position:relative;width:100%;max-width:430px;max-height:90vh;display:flex;flex-direction:column;background:var(--panel);border:2px solid var(--line-2);border-bottom:0;border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.65);padding-bottom:env(safe-area-inset-bottom)}
+  .sheet-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px 10px;border-bottom:1px solid #263145}
+  .sheet-head h2{margin:0;font-size:22px;font-weight:900;color:#fff;letter-spacing:-.03em}
+  .sheet-close{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid var(--line-2);background:var(--panel-2);color:#fff;font-size:19px;font-weight:900}
+  .sheet-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 16px 22px;display:flex;flex-direction:column;gap:11px}
+  .sheet-body h3{margin:0;font-size:18.5px;font-weight:900;color:var(--amber);letter-spacing:-.02em}
+  .key-state{font-size:14.5px;font-weight:800;padding:9px 12px;border-radius:12px;line-height:1.4}
+  .key-state--need{background:#2B1608;color:#FFC66B;border:1px solid #FF9F0A}
+  .key-state--ok{background:#0C2A1A;color:#8CF29C;border:1px solid var(--green)}
+  .key-field{display:flex;gap:8px}
+  .key-field input{flex:1;min-width:0;height:50px;padding:0 12px;border-radius:12px;border:2px solid var(--line-2);background:var(--bg);color:#fff;font-size:16px;outline:none;-webkit-appearance:none;appearance:none}
+  .key-field input:focus{border-color:var(--amber)}
+  .peek{flex:none;height:50px;padding:0 14px;border-radius:12px;border:2px solid var(--line-2);background:var(--panel-2);color:#fff;font-size:15px;font-weight:800}
+  .key-note{margin:0;font-size:12.5px;color:#9AA7B8;line-height:1.5}
+  .sheet-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .btn-primary{min-height:52px;border-radius:14px;border:0;background:var(--amber);color:var(--amber-ink);font-size:17.5px;font-weight:900}
+  .btn-outline{min-height:52px;border-radius:14px;border:2px solid #55627A;background:var(--panel-2);color:#fff;font-size:17.5px;font-weight:800}
+  .btn-primary:active,.btn-outline:active{transform:scale(.97)}
+  .guide{font-size:13px;color:#B8C3D4;line-height:1.65}
+  .guide ol{margin:0;padding-left:20px}
+  .guide a{color:var(--cyan)}
+  .tc-sec,.stride-sec{border-top:1px solid #263145;padding-top:12px;display:flex;flex-direction:column;gap:9px}
+  .tc-sec-head{display:flex;align-items:center;gap:8px}
+  .tc-sec-head h3{margin:0}
+  .tc-opt{font-size:11px;font-weight:900;color:var(--bg);background:#9AA7B8;padding:2px 8px;border-radius:999px}
+  .tc-badge{margin-left:auto;font-size:12px;font-weight:900;padding:4px 10px;border-radius:999px;white-space:nowrap}
+  .tc-badge--off{background:var(--panel-2);color:#B8C3D4;border:1px solid var(--line-2)}
+  .tc-badge--on{background:#0C2A1A;color:#8CF29C;border:1px solid var(--green)}
+  .stride-sec-head{display:flex;align-items:center;gap:8px}
+  .stride-sec-head h3{margin:0}
+  .stride-state{margin-left:auto;font-size:15px;font-weight:900;color:var(--amber)}
+  .stride-chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .stride-opt{min-height:48px;border-radius:12px;border:2px solid var(--line-2);background:#0F141E;color:#D5DCE8;font-size:16px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
+  .stride-opt small{font-size:11px;font-weight:800;opacity:.85}
+  .stride-opt.is-on{background:var(--amber);color:var(--amber-ink);border-color:var(--amber)}
+  .stride-desc{margin:0;font-size:13px;color:#B8C3D4;line-height:1.5}
+  .stride-example{margin:0;font-size:14px;font-weight:900;color:var(--cyan)}
+  .stride-note{margin:0;font-size:12.5px;color:#C7D0DD;line-height:1.55;background:var(--panel-2);border-left:4px solid var(--cyan);padding:8px 10px;border-radius:8px}
+
+  /* ---------- ask sheet ---------- */
+  .ask-listen{display:flex;align-items:center;justify-content:center;gap:8px;min-height:66px;border-radius:14px;background:#2A1F47;border:2px solid var(--purple);color:#F1E6FF;font-size:19px;font-weight:900;text-align:center;padding:8px 12px}
+  .ask-listen .dot{width:12px;height:12px;border-radius:50%;background:var(--red);animation:pulse 1s infinite}
+  .ask-note{margin:0;font-size:14px;font-weight:700;color:#C7D0DD;line-height:1.5}
+  .ask-input{width:100%;height:56px;padding:0 14px;border-radius:14px;border:2px solid var(--line-2);background:var(--bg);color:#fff;font-size:18px;font-weight:700;outline:none;-webkit-appearance:none;appearance:none}
+  .ask-input:focus{border-color:var(--purple)}
+  .ask-input::placeholder{color:var(--muted);font-size:16px;font-weight:600}
+  .ask-chips{display:flex;flex-wrap:wrap;gap:7px}
+  .ask-chip{min-height:42px;padding:0 12px;border-radius:999px;border:2px solid var(--purple);background:#1C1630;color:#F1E6FF;font-size:14.5px;font-weight:800;white-space:nowrap}
+  .ask-chip:active{transform:scale(.96)}
+
+  /* ---------- toast ---------- */
+  .toast{position:fixed;left:50%;top:calc(68px + env(safe-area-inset-top));transform:translate(-50%,-12px);max-width:92vw;padding:10px 16px;border-radius:999px;background:#FFFFFF;color:var(--bg);font-size:14.5px;font-weight:900;opacity:0;pointer-events:none;transition:.2s;z-index:90;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  .toast.is-on{opacity:1;transform:translate(-50%,0)}</style>
+</head>
+<body>
+<div class="app">
+  <header class="hdr">
+    <div class="hdr-in">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+          <rect width="64" height="64" rx="15" fill="#0B1320"/>
+          <rect x="9" y="22" width="20" height="19" rx="7" fill="none" stroke="#FFD60A" stroke-width="4"/>
+          <rect x="35" y="22" width="20" height="19" rx="7" fill="none" stroke="#FFD60A" stroke-width="4"/>
+          <path d="M29 29h6" stroke="#FFD60A" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="19" cy="31.5" r="3.6" fill="#22E1FF"/>
+          <circle cx="45" cy="31.5" r="3.6" fill="#22E1FF"/>
+          <path d="M24 50c4.5 4 11.5 4 16 0" fill="none" stroke="#F6FAFF" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="brand"><h1>다빈다</h1></div>
+      <span class="hc-badge" id="hcBadge">고대비 · 큰글씨</span>
+      <button id="keyBtn" class="key-btn" type="button" aria-label="미인증 · API 키 설정">
+        <span id="keyBtnText">미인증</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- 실시간 후면 카메라 -->
+    <section class="cam-card" id="camCard" aria-label="카메라 화면">
+      <video id="cam" class="cam-video" playsinline autoplay muted></video>
+      <img id="photoView" class="cam-video" alt="선택한 사진 미리보기 · 누르면 카메라로 돌아가기" title="누르면 카메라로 돌아가기" hidden>
+      <div id="camState" class="cam-state" role="status">📷 카메라를 켜는 중…</div>
+      <div id="autoPill" class="auto-pill" hidden>● 자동 안내 중</div>
+      <label class="cam-photo-btn" for="photoInput" id="photoBtn"><span id="photoBtnText">🖼 사진으로 테스트</span>
+        <input id="photoInput" type="file" accept="image/*" hidden>
+      </label>
+      <div id="camError" class="cam-error" hidden>
+        <p id="camErrorText"></p>
+        <button id="camRetry" class="cam-retry" type="button">🔄 카메라 다시 켜기</button>
+      </div>
+      <button id="strideChip" class="stride-chip" type="button" aria-label="내 보폭 65cm · 탭해서 변경">🚶 보폭 65cm</button>
+    </section>
+
+    <!-- 초대형 버튼 2개 -->
+    <div class="big-grid">
+      <button id="walkBtn" class="big-btn big-btn--walk" type="button"><span class="big-ico" aria-hidden="true">🧭</span> 주변·길 안내</button>
+      <button id="readBtn" class="big-btn big-btn--read" type="button"><span class="big-ico" aria-hidden="true">📖</span> 글자·물건 읽기</button>
+    </div>
+
+    <!-- 보조 액션 -->
+    <div class="sec-row">
+      <button id="autoBtn" class="sec-btn sec-btn--auto" type="button" aria-pressed="false">🔄 자동 안내 <span id="autoState" class="state-pill">꺼짐</span></button>
+      <button id="askBtn" class="sec-btn sec-btn--ask" type="button">🎤 질문하기</button>
+    </div>
+
+    <!-- 음성 선택 -->
+    <div class="voice-row" role="group" aria-label="음성 선택">
+      <button id="voiceDevice" class="vbtn is-on" type="button" data-voice="device" aria-pressed="true">기기 음성 (빠름)</button>
+      <button id="voiceAi" class="vbtn" type="button" data-voice="ai" aria-pressed="false">AI 성우 (타입캐스트)</button>
+    </div>
+
+    <!-- 결과 -->
+    <section class="result-card" id="resultCard" aria-label="안내 결과">
+      <div class="res-head">
+        <span id="resMode" class="res-mode">준비됨</span>
+        <span id="resMeta" class="res-meta"></span>
+      </div>
+      <p id="resultText" class="result-text" aria-live="assertive">버튼을 누르면 카메라로 본 앞을 바로 말해 드려요.</p>
+      <p id="resHint" class="res-hint" hidden></p>
+      <div class="res-actions">
+        <button id="replayBtn" class="res-btn res-btn--replay" type="button" disabled>🔊 다시 듣기</button>
+        <button id="stopBtn" class="res-btn res-btn--stop" type="button" disabled>⏹ 멈추기</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- API 키 · 보폭 설정 시트 -->
+<div id="keySheet" class="sheet-wrap" hidden>
+  <div class="sheet-backdrop" id="keySheetBackdrop"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="API 키 설정">
+    <div class="sheet-head">
+      <h2>⚙️ 설정 · API 키</h2>
+      <button id="keySheetClose" class="sheet-close" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="sheet-body">
+      <h3>🤖 Gemini 비전 키</h3>
+      <div id="keyState" class="key-state key-state--need">
+        <span aria-hidden="true">🔑</span> <span id="keyStateText">미인증 · 키를 넣어 주세요</span>
+      </div>
+      <div class="key-field">
+        <input id="keyInput" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza... 로 시작하는 Gemini 키" aria-label="Gemini API 키">
+        <button id="keyPeek" class="peek" type="button" aria-pressed="false">보기</button>
+      </div>
+      <p class="key-note">🔒 키는 이 폰(브라우저)에만 저장되고, 화면을 분석할 때 구글 서버로만 전송돼요. 아파트보이스·대신말해에 저장된 키를 자동으로 가져와요.</p>
+      <div class="sheet-actions">
+        <button id="keySave" class="btn-primary" type="button">저장</button>
+        <button id="keyDelete" class="btn-outline" type="button">삭제</button>
+      </div>
+      <div class="guide">
+        <ol>
+          <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>를 엽니다.</li>
+          <li>‘Create API key’를 눌러 키를 만들고 복사합니다.</li>
+          <li>위 칸에 붙여넣고 [저장]을 누르면 끝!</li>
+        </ol>
+      </div>
+
+      <div class="tc-sec">
+        <div class="tc-sec-head">
+          <h3>🎙️ 타입캐스트 AI 성우 <span class="tc-opt">선택</span></h3>
+          <span id="tcKeyState" class="tc-badge tc-badge--off">기기 음성</span>
+        </div>
+        <p class="key-note">키를 넣으면 더 자연스러운 AI 성우 목소리로 읽어 줘요. 없으면 지금처럼 기기 음성으로 읽어요. 무료 플랜은 한 달에 15,000자까지예요(대신말해·아파트보이스와 함께 사용).</p>
+        <div class="key-field">
+          <input id="tcKeyInput" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="타입캐스트 API 키" aria-label="타입캐스트 API 키">
+          <button id="tcKeyPeek" class="peek" type="button" aria-pressed="false">보기</button>
+        </div>
+        <div class="sheet-actions">
+          <button id="tcKeySave" class="btn-primary" type="button">저장</button>
+          <button id="tcKeyDelete" class="btn-outline" type="button">삭제</button>
+        </div>
+        <div class="guide"><b>키 받는 곳</b> · typecast.ai 로그인 → 개발자(API) 메뉴 → API 키 복사 → 위 칸에 붙여넣고 [저장]</div>
+      </div>
+
+      <div class="stride-sec" id="strideSec">
+        <div class="stride-sec-head">
+          <h3>🚶 내 보폭</h3>
+          <span id="strideState" class="stride-state">65cm</span>
+        </div>
+        <p class="stride-desc">앞의 거리를 “약 N걸음 앞”으로 말할 때 쓰는 보폭이에요.</p>
+        <div id="strideChips" class="stride-chips" role="group" aria-label="내 보폭 선택">
+          <button class="stride-opt" type="button" data-cm="55">55cm</button>
+          <button class="stride-opt" type="button" data-cm="60">60cm</button>
+          <button class="stride-opt is-on" type="button" data-cm="65">65cm <small>보통</small></button>
+          <button class="stride-opt" type="button" data-cm="70">70cm</button>
+          <button class="stride-opt" type="button" data-cm="75">75cm</button>
+          <button class="stride-opt" type="button" data-cm="80">80cm</button>
+        </div>
+        <p id="strideExample" class="stride-example">예: 2미터 앞 턱 → 약 3걸음 앞</p>
+        <p class="stride-note">ℹ️ 웹 테스트판이라 카메라 화면으로 거리를 어림잡아 ±1걸음 오차가 있을 수 있어요. 정식 앱에서는 아이폰 거리 센서를 쓸 수 있어요.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 질문하기 시트 -->
+<div id="askSheet" class="sheet-wrap" hidden>
+  <div class="sheet-backdrop" id="askBackdrop"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="질문하기">
+    <div class="sheet-head">
+      <h2>🎤 질문하기</h2>
+      <button id="askClose" class="sheet-close" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div id="askListen" class="ask-listen" hidden><span class="dot" aria-hidden="true"></span> 듣는 중… 말씀하세요</div>
+      <p id="askNote" class="ask-note">지금 카메라 화면을 보고 대답해 드려요.</p>
+      <input id="askInput" class="ask-input" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="예) 지금 앞에 뭐가 있어?" aria-label="질문 입력">
+      <div class="ask-chips">
+        <button class="ask-chip" type="button" data-q="지금 앞에 뭐가 있어?">지금 앞에 뭐가 있어?</button>
+        <button class="ask-chip" type="button" data-q="이거 뭐야?">이거 뭐야?</button>
+        <button class="ask-chip" type="button" data-q="글자 읽어 줘">글자 읽어 줘</button>
+        <button class="ask-chip" type="button" data-q="출구가 어느 쪽이야?">출구가 어느 쪽이야?</button>
+      </div>
+      <div class="sheet-actions">
+        <button id="askSend" class="btn-primary" type="button">묻기</button>
+        <button id="askCancel" class="btn-outline" type="button">취소</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<canvas id="workCanvas" hidden></canvas>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =====================================================================
+     0) 저장 키 · 상수
+     ===================================================================== */
+  var LS = {
+    key: 'dabinda.geminiKey.v1',            // 이 앱의 Gemini 키
+    tcKey: 'dabinda.typecastKey.v1',        // 이 앱의 타입캐스트 키
+    voice: 'dabinda.voice.v1',              // 'device' | 'ai'
+    stride: 'dabinda.strideCm.v1'           // 내 보폭(cm)
+  };
+  /* 같은 오리진의 다른 앱 키를 자동 계승 (앞에서부터 먼저 있는 것) */
+  var GEMINI_INHERIT = [
+    { k: 'aptBroadcastAi.apiKey.v1',   label: '아파트보이스' },
+    { k: 'daeshinMalhae.geminiKey.v1', label: '대신말해' },
+    { k: 'daeshinMalhae.apiKey.v1',    label: '대신말해' }
+  ];
+  var TC_INHERIT = [
+    { k: 'daeshinMalhae.typecastKey.v1', label: '대신말해' },
+    { k: 'aptBroadcastAi.typecastKey.v1', label: '아파트보이스' }
+  ];
+
+  var API_ROOT = 'https://generativelanguage.googleapis.com/v1beta';
+  /* 1순위 gemini-2.5-flash → 실패 시 gemini-2.0-flash → 마지막 보루 gemini-3.5-flash-lite
+     (이 폰의 기존 키에서 2.5 계열이 404가 나던 기록이 있어 3.5-flash-lite 를 마지막에 둔다) */
+  var MODEL_CHAIN = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3.5-flash-lite'];
+  var REQ_TIMEOUT_MS = 25000;
+
+  var AUTO_INTERVAL_MS = 2800;        // 음성 재생이 끝난 뒤 다음 프레임까지 (2.8초)
+  var AUTO_ERR_INTERVAL_MS = 4000;    // 자동 안내 중 오류 뒤 재시도 간격
+
+  var STRIDE_DEFAULT = 65;
+  var STRIDE_OPTIONS = [55, 60, 65, 70, 75, 80];
+
+  /* 타입캐스트 TTS (AI 성우 목소리) */
+  var TC_TTS_URL = 'https://api.typecast.ai/v1/text-to-speech';
+  var TC_MODEL = 'ssfm-v31';
+  var TC_LANG = 'kor';
+  var TC_TIMEOUT_MS = 25000;
+  var TC_VOICES = {
+    jinheon: { id: 'tc_6af54d77f4d336c400d1370d', name: '진헌' },   // 남 · 차분한 안내체
+    hyojoo:  { id: 'tc_6b07919e4836891f11b76a1c', name: '효주' }    // 여 · 다정한 안내체
+  };
+  var TC_DEFAULT_VOICE = 'jinheon';
+  var TC_PRESET = { preset: 'normal', intensity: 1.0 };
+
+  var MODE_META = {
+    walk: { icon: '🧭', label: '주변·길 안내' },
+    read: { icon: '📖', label: '글자·물건 읽기' },
+    auto: { icon: '🔄', label: '자동 안내' },
+    ask:  { icon: '🎤', label: '질문' }
+  };
+
+  /* =====================================================================
+     1) 작은 도우미
+     ===================================================================== */
+  function lsGet(k) { try { return window.localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function lsSet(k, v) { try { window.localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function lsDel(k) { try { window.localStorage.removeItem(k); return true; } catch (e) { return false; } }
+  function trim(s) { return String(s === null || s === undefined ? '' : s).replace(/^\s+|\s+$/g, ''); }
+  function $(id) { return document.getElementById(id); }
+  function makeErr(kind, extra) {
+    var e = { kind: kind };
+    if (extra) { for (var k in extra) { if (Object.prototype.hasOwnProperty.call(extra, k)) e[k] = extra[k]; } }
+    return e;
+  }
+
+  var state = {
+    voice: 'device',
+    stride: STRIDE_DEFAULT,
+    keySource: '', tcSource: '',
+    busy: false, currentMode: '', runId: 0,
+    hasResult: false, lastText: '', lastMode: '', lastModel: '', lastMeta: '', lastAuto: ''
+  };
+  var auto = { on: false, timer: null, fails: 0 };
+  var speech = { token: 0, pending: null, speaking: false };
+  var tc = { cache: {}, ac: null, srcNode: null, srcTimer: null };
+  var cam = { stream: null, ready: false, error: '', usePhoto: false, photoImg: null };
+  var el = {};
+  var voices = [];
+  var curUtter = null;
+  var speechUnlocked = false;
+  var toastTimer = null, hintTimer = null;
+  var recog = null, listening = false;
+
+  function toast(msg) {
+    var t = el.toast;
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add('is-on');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('is-on'); }, 2600);
+  }
+
+  function showHint(msg) {
+    var h = el.resHint;
+    if (!h) return;
+    h.textContent = msg;
+    h.hidden = false;
+    if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }
+    hintTimer = setTimeout(function () { if (el.resHint.textContent === msg) { el.resHint.hidden = true; el.resHint.textContent = ''; } }, 7000);
+  }
+  function hideHint() {
+    if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }
+    if (el.resHint) { el.resHint.hidden = true; el.resHint.textContent = ''; }
+  }
+
+  /* =====================================================================
+     2) API 키 (자동 계승 + 설정 시트)
+     ===================================================================== */
+  function getKey() { return trim(lsGet(LS.key)); }
+  function getTcKey() { return trim(lsGet(LS.tcKey)); }
+
+  function initKeys() {
+    if (!getKey()) {
+      for (var i = 0; i < GEMINI_INHERIT.length; i++) {
+        var v = trim(lsGet(GEMINI_INHERIT[i].k));
+        if (v) { if (lsSet(LS.key, v)) { state.keySource = GEMINI_INHERIT[i].label; break; } }
+      }
+    }
+    if (!getTcKey()) {
+      for (var j = 0; j < TC_INHERIT.length; j++) {
+        var tv = trim(lsGet(TC_INHERIT[j].k));
+        if (tv) { if (lsSet(LS.tcKey, tv)) { state.tcSource = TC_INHERIT[j].label; break; } }
+      }
+    }
+    updateKeyUI();
+    updateVoiceUI();
+  }
+
+  function updateKeyUI() {
+    var ok = !!getKey();
+    el.keyBtn.classList.toggle('is-auth', ok);
+    el.keyBtnText.textContent = ok ? '인증됨' : '미인증';
+    el.keyBtn.setAttribute('aria-label', (ok ? '인증됨' : '미인증') + ' · API 키 설정');
+    el.keyState.classList.toggle('key-state--ok', ok);
+    el.keyState.classList.toggle('key-state--need', !ok);
+    el.keyStateText.textContent = ok
+      ? (state.keySource ? ('인증됨 · ' + state.keySource + '에 저장된 키를 그대로 가져왔어요') : '인증됨 · 이 폰에 키가 저장되어 있어요')
+      : '미인증 · 키를 넣어 주세요';
+    el.keyInput.placeholder = ok ? '바꿀 때만 새 키를 붙여넣으세요' : 'AIza... 로 시작하는 Gemini 키';
+
+    var tcOk = !!getTcKey();
+    el.tcKeyState.textContent = tcOk ? 'AI 성우 ON' : '기기 음성';
+    el.tcKeyState.classList.toggle('tc-badge--on', tcOk);
+    el.tcKeyState.classList.toggle('tc-badge--off', !tcOk);
+    el.tcKeyInput.placeholder = tcOk ? '바꿀 때만 새 키를 붙여넣으세요' : '타입캐스트 API 키';
+  }
+
+  function openKeySheet(focus) {
+    el.keySheet.hidden = false;
+    updateKeyUI();
+    if (focus === 'tc') {
+      setTimeout(function () { try { el.tcKeyInput.focus(); el.tcKeyInput.scrollIntoView({ block: 'center' }); } catch (e) {} }, 80);
+    } else if (focus === 'stride') {
+      setTimeout(function () { try { el.strideSec.scrollIntoView({ block: 'center' }); } catch (e) {} }, 80);
+    } else if (focus === 'key') {
+      setTimeout(function () { try { el.keyInput.focus(); } catch (e) {} }, 80);
+    }
+  }
+  function closeKeySheet() { el.keySheet.hidden = true; }
+
+  /* =====================================================================
+     3) 음성 선택 · 내 보폭
+     ===================================================================== */
+  function updateVoiceUI() {
+    var hasTc = !!getTcKey();
+    var aiOn = state.voice === 'ai';
+    el.voiceDevice.classList.toggle('is-on', !aiOn);
+    el.voiceAi.classList.toggle('is-on', aiOn);
+    el.voiceDevice.setAttribute('aria-pressed', !aiOn ? 'true' : 'false');
+    el.voiceAi.setAttribute('aria-pressed', aiOn ? 'true' : 'false');
+    el.voiceAi.setAttribute('aria-label', aiOn ? 'AI 성우 (타입캐스트) 선택됨' : 'AI 성우 (타입캐스트)' + (hasTc ? '' : ' · 키 없음'));
+  }
+
+  function selectVoice(v) {
+    if (v === 'ai' && !getTcKey()) {
+      toast('타입캐스트 키를 넣으면 AI 성우로 읽어요');
+      openKeySheet('tc');
+      return;
+    }
+    state.voice = (v === 'ai') ? 'ai' : 'device';
+    lsSet(LS.voice, state.voice);
+    updateVoiceUI();
+    if (state.voice === 'ai') tcUnlockAudio();
+    toast(state.voice === 'ai' ? 'AI 성우 목소리로 읽어요' : '기기 음성으로 바로 읽어요');
+  }
+
+  function getStride() {
+    var n = parseInt(lsGet(LS.stride), 10);
+    if (!(n >= 40 && n <= 100)) n = STRIDE_DEFAULT;
+    return n;
+  }
+  function updateStrideUI() {
+    var cm = state.stride;
+    el.strideChip.textContent = '🚶 보폭 ' + cm + 'cm';
+    el.strideChip.setAttribute('aria-label', '내 보폭 ' + cm + 'cm · 탭해서 변경');
+    el.strideState.textContent = cm + 'cm';
+    var chips = el.strideChips.querySelectorAll('.stride-opt');
+    for (var i = 0; i < chips.length; i++) {
+      var on = parseInt(chips[i].getAttribute('data-cm'), 10) === cm;
+      chips[i].classList.toggle('is-on', on);
+      chips[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    var steps2 = Math.max(1, Math.round(200 / cm));
+    if (el.strideExample) el.strideExample.textContent = '예: 2미터 앞 턱 → 약 ' + steps2 + '걸음 앞';
+  }
+  function setStride(cm) {
+    cm = parseInt(cm, 10);
+    if (STRIDE_OPTIONS.indexOf(cm) === -1) return;
+    state.stride = cm;
+    lsSet(LS.stride, String(cm));
+    updateStrideUI();
+    toast('내 보폭 ' + cm + 'cm로 저장했어요');
+  }
+
+  /* =====================================================================
+     4) 카메라 (후면 카메라 + 사진 폴백)
+     ===================================================================== */
+  async function startCamera() {
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      camFail('이 브라우저에서는 카메라를 쓸 수 없어요. 🖼 사진으로 테스트해 주세요.');
+      return;
+    }
+    try {
+      var stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      if (cam.stream) { try { cam.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} }
+      cam.stream = stream;
+      cam.ready = true;
+      cam.error = '';
+      cam.usePhoto = false;
+      cam.photoImg = null;
+      el.photoView.hidden = true;
+      el.camVideo.hidden = false;
+      el.camCard.classList.remove('is-photo');
+      el.photoBtnText.textContent = '🖼 사진으로 테스트';
+      el.camVideo.srcObject = stream;
+      try { await el.camVideo.play(); } catch (e) {}
+      updateCamUI();
+    } catch (err) {
+      var name = err && err.name;
+      var msg = (name === 'NotAllowedError' || name === 'SecurityError')
+        ? '카메라 권한이 꺼져 있어요. 브라우저 설정에서 허용하거나 🖼 사진으로 테스트해 주세요.'
+        : (name === 'NotFoundError'
+          ? '카메라를 찾지 못했어요. 🖼 사진으로 테스트해 주세요.'
+          : '카메라를 켜지 못했어요. 🖼 사진으로 테스트해 주세요.');
+      camFail(msg);
+    }
+  }
+  function camFail(msg) { cam.ready = false; cam.error = msg; updateCamUI(); }
+
+  function updateCamUI() {
+    if (cam.usePhoto) {
+      el.camError.hidden = true;
+      el.camState.textContent = '🖼 사진으로 테스트 중';
+      return;
+    }
+    if (cam.error) {
+      el.camError.hidden = false;
+      el.camErrorText.textContent = cam.error;
+      el.camState.textContent = '📷 카메라 꺼짐';
+    } else if (cam.ready) {
+      el.camError.hidden = true;
+      el.camState.textContent = '📷 카메라 켜짐';
+    } else {
+      el.camState.textContent = '📷 카메라를 켜는 중…';
+    }
+  }
+
+  function loadPhotoFile(file) {
+    if (!file) return;
+    var url = '';
+    try { url = URL.createObjectURL(file); } catch (e) { url = ''; }
+    if (!url) {
+      var fr = new FileReader();
+      fr.onload = function () { loadPhotoSrc(String(fr.result || '')); };
+      fr.readAsDataURL(file);
+      return;
+    }
+    loadPhotoSrc(url);
+  }
+  function loadPhotoSrc(url) {
+    var img = new Image();
+    img.onload = function () {
+      cam.photoImg = img;
+      cam.usePhoto = true;
+      el.photoView.src = url;
+      el.photoView.hidden = false;
+      el.camVideo.hidden = true;
+      el.camCard.classList.add('is-photo');
+      el.photoBtnText.textContent = '🖼 다른 사진';
+      hideHint();
+      updateCamUI();
+      toast('사진을 불러왔어요. 이제 버튼을 눌러 보세요');
+    };
+    img.onerror = function () { toast('사진을 열지 못했어요'); };
+    img.src = url;
+  }
+
+  function backToCamera() {
+    cam.usePhoto = false;
+    cam.photoImg = null;
+    el.photoView.hidden = true;
+    el.camVideo.hidden = false;
+    el.camCard.classList.remove('is-photo');
+    el.photoBtnText.textContent = '🖼 사진으로 테스트';
+    if (cam.ready) updateCamUI();
+    else startCamera();
+  }
+
+  /* 현재 프레임을 JPEG(quality 0.8, 최대 가로 1024px) Base64 로 뽑는다 */
+  function captureFrame() {
+    var src = null, sw = 0, sh = 0;
+    if (cam.usePhoto && cam.photoImg) {
+      src = cam.photoImg; sw = src.naturalWidth || 0; sh = src.naturalHeight || 0;
+    } else if (cam.ready && el.camVideo && el.camVideo.readyState >= 2 && el.camVideo.videoWidth > 0) {
+      src = el.camVideo; sw = el.camVideo.videoWidth; sh = el.camVideo.videoHeight;
+    }
+    if (!src || !sw || !sh) return null;
+    var scale = Math.min(1, 1024 / sw);
+    var w = Math.max(1, Math.round(sw * scale));
+    var h = Math.max(1, Math.round(sh * scale));
+    el.canvas.width = w;
+    el.canvas.height = h;
+    var ctx = el.canvas.getContext('2d');
+    try { ctx.drawImage(src, 0, 0, w, h); } catch (e) { return null; }
+    var url = '';
+    try { url = el.canvas.toDataURL('image/jpeg', 0.8); } catch (e) { return null; }
+    var comma = url.indexOf(',');
+    var b64 = comma >= 0 ? url.slice(comma + 1) : '';
+    if (!b64) return null;
+    return { mime: 'image/jpeg', b64: b64, w: w, h: h };
+  }
+
+  /* =====================================================================
+     5) 프롬프트 · Gemini Vision 호출
+     ===================================================================== */
+  function modeLabel(mode) {
+    var m = MODE_META[mode] || MODE_META.walk;
+    return m.icon + ' ' + m.label;
+  }
+
+  function buildPrompt(mode, extra) {
+    extra = extra || {};
+    var stride = state.stride;
+    var ex = Math.max(1, Math.round(150 / stride));   // 1.5m 예시 걸음 수
+
+    if (mode === 'read') {
+      return {
+        system: [
+          '너는 시각장애인의 글자·물건 읽기를 돕는 카메라 비전 보조다. 지금 카메라 화면에 보이는 글자를 또렷하게 읽어 준다.',
+          '규칙:',
+          '- 인사말("네, 사진을 보니", "보입니다" 등)이나 설명은 절대 하지 말고, 가장 중요한 글자부터 바로 읽는다.',
+          '- 약봉지·약 이름, 복용량, 유통기한, 상품명, 가격, 간판, 표지판 등 보이는 글자를 빠짐없이 또렷하게 1~2문장으로 읽는다.',
+          '- 글자가 흐리거나 잘 안 보이면 "글자가 잘 안 보여요. 가까이 대고 다시 찍어 주세요"라고만 말한다.',
+          '- 글자가 없고 물건만 보이면 무엇인지 이름과 눈에 띄는 특징을 한 문장으로 말한다.',
+          '- 화면에 없는 내용은 지어내지 않는다.',
+          '- 출력은 말할 문장만. 이모지, 번호, 제목, 따옴표는 쓰지 않는다.'
+        ].join('\n'),
+        user: '지금 카메라 화면에 보이는 글자와 물건을 읽어 줘.'
+      };
+    }
+    if (mode === 'auto') {
+      var prev = state.lastAuto ? state.lastAuto : '(없음)';
+      return {
+        system: [
+          '너는 시각장애인의 보행을 돕는 카메라 안내 보조다. 스마트 안경처럼 몇 초마다 앞쪽 화면을 보고 "바뀐 위험"만 아주 짧게 말한다.',
+          '규칙:',
+          '- 직전 안내와 비교해서 새로 생기거나 가까워진 위험 요소(턱, 계단, 자전거, 사람, 신호등, 문, 차)만 말한다.',
+          '- 거리는 사용자 보폭 ' + stride + 'cm로 환산해 "약 N걸음 앞" 형식으로 말한다. (걸음 수 = 거리(m) × 100 ÷ ' + stride + ', 반올림. 예: 1.5미터 앞 계단 → 약 ' + ex + '걸음 앞 계단)',
+          '- 반드시 1문장, 15~25자 이내로 아주 짧게 말한다.',
+          '- 특이사항이 없으면 정확히 "앞쪽 길 트여 있어요"라고만 말한다.',
+          '- 인사말, 설명, 이모지, 따옴표, 번호는 쓰지 않는다.',
+          '- 화면에서 확실히 보이는 것만 말한다. 추측하지 않는다.'
+        ].join('\n'),
+        user: '직전 안내: "' + prev + '"\n지금 화면을 보고 직전 안내와 달라진 위험만, 내 보폭 ' + stride + 'cm 기준 "약 N걸음 앞"으로 한 문장만 말해 줘.'
+      };
+    }
+    if (mode === 'ask') {
+      return {
+        system: [
+          '너는 시각장애인을 돕는 카메라 비전 도우미다. 사용자의 말로 된 질문을 지금 카메라 화면을 보고 1~2문장으로 바로 답한다.',
+          '규칙:',
+          '- 인사말은 하지 말고 질문에 바로 답한다.',
+          '- 질문이 가리키는 사물·글자·위치·색·수량을 화면에서 찾아 정확히 말한다.',
+          '- 거리를 물으면 사용자 보폭 ' + stride + 'cm 기준으로 "약 N걸음 앞"으로 말한다.',
+          '- 화면에 없거나 잘 안 보이면 "화면에 잘 안 보여요"라고 솔직하게 말한다.',
+          '- 출력은 말할 문장만. 이모지, 따옴표는 쓰지 않는다.'
+        ].join('\n'),
+        user: '질문: ' + (extra.question || '')
+      };
+    }
+    /* walk — 주변·길 안내 */
+    return {
+      system: [
+        '너는 시각장애인의 보행을 돕는 카메라 안내 보조다. 지금 카메라에 보이는 앞쪽 상황을 바로 짧게 말한다.',
+        '규칙:',
+        '- 인사말("네, 사진을 보니", "보입니다" 등)이나 설명은 절대 하지 말고, 가장 중요한 위험부터 바로 말한다.',
+        '- 위험 요소(장애물, 계단, 턱, 공사, 자전거, 사람, 차, 문, 횡단보도·신호등)를 우선순위로 1~2문장, 40자 안팎으로 아주 짧게 말한다.',
+        '- 방향은 "정면", "왼쪽", "오른쪽", "앞쪽"으로 말한다.',
+        '- 거리는 사용자 보폭 ' + stride + 'cm로 환산해 "약 N걸음 앞" 형식으로 말한다. (걸음 수 = 거리(m) × 100 ÷ ' + stride + ', 반올림. 예: 1.5미터 앞 턱 → 약 ' + ex + '걸음 앞 턱이 있어요) 아주 가까우면 "바로 앞"이라고 말한다.',
+        '- 위험이 없으면 "앞쪽 길 트여 있어요"처럼 한 문장으로 안심시킨다.',
+        '- 화면에서 확실히 보이는 것만 말한다. 추측하지 않는다.',
+        '- 출력은 말할 문장만. 이모지, 번호, 제목, 따옴표는 쓰지 않는다.'
+      ].join('\n'),
+      user: '지금 카메라 화면을 보고 바로 안내해 줘. 거리는 내 보폭 ' + stride + 'cm 기준 "약 N걸음 앞"으로 말해 줘.'
+    };
+  }
+
+  function httpToErr(res, model) {
+    var status = res && res.status ? res.status : 0;
+    var json = res && res.json ? res.json : null;
+    var msg = json && json.error && json.error.message ? String(json.error.message) : (res && res.text ? String(res.text).slice(0, 300) : '');
+    var low = msg.toLowerCase();
+    if (status === 400) {
+      if (low.indexOf('api key') !== -1 || low.indexOf('api_key') !== -1) return makeErr('auth', { status: status, message: msg });
+      if (low.indexOf('model') !== -1) return makeErr('model', { status: status, message: msg, next: true, model: model });
+      return makeErr('bad', { status: status, message: msg, model: model, next: true });
+    }
+    if (status === 401 || status === 403) return makeErr('auth', { status: status, message: msg });
+    if (status === 404) return makeErr('model', { status: status, message: msg, next: true, model: model });
+    if (status === 429) return makeErr('quota', { status: status, message: msg });
+    if (status >= 500) return makeErr('busy', { status: status, message: msg, next: true, model: model });
+    return makeErr('http', { status: status, message: msg, next: true, model: model });
+  }
+
+  function extractText(json) {
+    try {
+      var cands = json && json.candidates;
+      if (!cands || !cands.length) return '';
+      var c = cands[0];
+      if (c && c.finishReason && /SAFETY|BLOCK/i.test(c.finishReason) && !(c.content && c.content.parts)) return '';
+      var parts = c && c.content && c.content.parts;
+      if (!parts || !parts.length) return '';
+      var out = '';
+      for (var i = 0; i < parts.length; i++) {
+        var p = parts[i];
+        if (p && typeof p.text === 'string' && !p.thought) out += p.text;
+      }
+      return out;
+    } catch (e) { return ''; }
+  }
+
+  function cleanText(raw, mode) {
+    var s = String(raw === null || raw === undefined ? '' : raw).replace(/\r\n?/g, '\n');
+    s = trim(s);
+    s = s.replace(/^["'“”‘’`「」『』\s]+/, '').replace(/["'“”‘’`「」『』\s]+$/, '');
+    s = s.replace(/^(안내|답변|정답|출력|말)\s*[:：]\s*/i, '');
+    s = s.replace(/\n+/g, ' ').replace(/[ \t]+/g, ' ');
+    s = trim(s);
+    if (mode === 'auto') {
+      var m = s.match(/^[^.!?。！？]+[.!?。！？]?/);
+      if (m && m[0]) s = trim(m[0]);
+      if (s.length > 60) s = trim(s.slice(0, 60));
+    } else if (s.length > 300) {
+      var cut = s.slice(0, 300);
+      var dot = Math.max(cut.lastIndexOf('.'), cut.lastIndexOf('요'));
+      s = trim(dot > 60 ? cut.slice(0, dot + 1) : cut);
+    }
+    return s;
+  }
+
+  function requestModel(model, prompt, frame, key) {
+    var url = API_ROOT + '/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
+    var gen = { temperature: 0.2, maxOutputTokens: 512 };
+    if (/^gemini-2\.5/.test(model)) gen.thinkingConfig = { thinkingBudget: 0 };
+    else if (/^gemini-(3|4)/.test(model)) gen.thinkingConfig = { thinkingLevel: 'low' };
+    var body = {
+      system_instruction: { parts: [{ text: prompt.system }] },
+      contents: [{ role: 'user', parts: [
+        { text: prompt.user },
+        { inlineData: { mimeType: frame.mime || 'image/jpeg', data: frame.b64 } }
+      ] }],
+      generationConfig: gen
+    };
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = null;
+    var opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+    if (ctrl) {
+      opts.signal = ctrl.signal;
+      timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, REQ_TIMEOUT_MS);
+    }
+    return fetch(url, opts).then(function (res) {
+      if (timer) clearTimeout(timer);
+      return res.text().then(function (txt) {
+        var json = null;
+        try { json = txt ? JSON.parse(txt) : null; } catch (e) { json = null; }
+        return { ok: !!res.ok, status: res.status || 0, json: json, text: txt || '' };
+      });
+    }, function (err) {
+      if (timer) clearTimeout(timer);
+      if (err && err.name === 'AbortError') throw makeErr('timeout');
+      throw makeErr('network', { message: err && err.message });
+    });
+  }
+
+  function callVision(mode, prompt, frame) {
+    var key = getKey();
+    if (!key) return Promise.reject(makeErr('nokey'));
+    var lastErr = null;
+    function attempt(i) {
+      if (i >= MODEL_CHAIN.length) return Promise.reject(lastErr || makeErr('model'));
+      var model = MODEL_CHAIN[i];
+      return requestModel(model, prompt, frame, key).then(function (res) {
+        if (res.ok) {
+          var txt = cleanText(extractText(res.json), mode);
+          if (txt) return { text: txt, model: model };
+          lastErr = makeErr('empty', { model: model });
+          return attempt(i + 1);
+        }
+        var e = httpToErr(res, model);
+        lastErr = e;
+        if (e.next) return attempt(i + 1);
+        throw e;
+      });
+    }
+    return attempt(0);
+  }
+
+  function handleVisionError(err, mode) {
+    var kind = err && err.kind;
+    var msg = '';
+    if (kind === 'nokey') {
+      msg = 'Gemini 키를 넣어 주세요.';
+      openKeySheet('key');
+    } else if (kind === 'auth') {
+      msg = 'Gemini 키가 맞지 않아요. 인증됨/미인증을 눌러 키를 확인해 주세요.';
+    } else if (kind === 'quota') {
+      msg = '지금은 Gemini 무료 사용량을 다 썼어요. 잠시 후 다시 시도해 주세요.';
+    } else if (kind === 'network') {
+      msg = '인터넷 연결이 안 되는 것 같아요. 연결을 확인해 주세요.';
+    } else if (kind === 'timeout') {
+      msg = '응답이 늦어지고 있어요. 잠시 후 다시 시도해 주세요.';
+    } else if (kind === 'empty' || kind === 'blocked') {
+      msg = '화면을 읽지 못했어요. 다시 한 번 눌러 주세요.';
+    } else {
+      msg = '화면을 분석하는 중에 문제가 생겼어요' + (err && err.status ? ' (' + err.status + ')' : '') + '. 잠시 후 다시 시도해 주세요.';
+    }
+    toast(msg);
+    restoreResMode();
+    return msg;
+  }
+
+  /* =====================================================================
+     6) 타입캐스트 AI 성우 (TTS)
+     ===================================================================== */
+  function tcErr(kind, status, message) { return makeErr(kind, { status: status || 0, message: message || '' }); }
+
+  function tcHttpErr(status, txt) {
+    var msg = '';
+    try {
+      var j = JSON.parse(txt || '{}');
+      msg = (j && (j.message || (j.error && j.error.message) || j.detail)) || '';
+    } catch (e) { msg = String(txt || '').slice(0, 200); }
+    if (status === 401 || status === 403) return tcErr('auth', status, msg);
+    if (status === 402) return tcErr('credit', status, msg);
+    if (status === 429) return tcErr('quota', status, msg);
+    if (status >= 500) return tcErr('busy', status, msg);
+    return tcErr('http', status, msg);
+  }
+
+  function tcToastErr(err) {
+    var kind = err && err.kind;
+    if (kind === 'credit') toast('타입캐스트 무료 한도를 다 썼어요 · 기기 음성으로 읽을게요');
+    else if (kind === 'quota') toast('지금은 타입캐스트 한도에 걸렸어요 · 기기 음성으로 읽을게요');
+    else if (kind === 'auth') toast('타입캐스트 키가 맞지 않아요 · 기기 음성으로 읽을게요');
+    else if (kind === 'timeout' || kind === 'network') toast('AI 성우 연결이 안 돼요 · 기기 음성으로 읽을게요');
+    else toast('AI 성우 음성을 못 만들어요 · 기기 음성으로 읽을게요');
+  }
+
+  function tcAudioCtor() { return window.AudioContext || window.webkitAudioContext || null; }
+  function tcEnsureAc() {
+    if (tc.ac) return tc.ac;
+    var Ctor = tcAudioCtor();
+    if (!Ctor) return null;
+    try { tc.ac = new Ctor(); } catch (e) { tc.ac = null; }
+    return tc.ac;
+  }
+  function tcUnlockAudio() {
+    var ac = tcEnsureAc();
+    if (!ac) return;
+    try {
+      if (ac.state === 'suspended' && typeof ac.resume === 'function') {
+        var pr = ac.resume();
+        if (pr && typeof pr.catch === 'function') pr.catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  function tcGetOrFetch(text) {
+    var apiKey = getTcKey();
+    if (!apiKey) return null;
+    var key = String(text);
+    var rec = tc.cache[key];
+    if (rec) return rec;
+    rec = { text: text, status: 'pending', promise: null, arrayBuffer: null, audioBuffer: null, decoded: null };
+    tc.cache[key] = rec;
+
+    var body = {
+      voice_id: TC_VOICES[TC_DEFAULT_VOICE].id,
+      text: text,
+      model: TC_MODEL,
+      language: TC_LANG,
+      prompt: { emotion_type: 'preset', emotion_preset: TC_PRESET.preset, emotion_intensity: TC_PRESET.intensity },
+      output: { audio_format: 'wav' }
+    };
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = null;
+    var opts = { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-API-KEY': apiKey }, body: JSON.stringify(body) };
+    if (ctrl) {
+      opts.signal = ctrl.signal;
+      timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, TC_TIMEOUT_MS);
+    }
+    rec.promise = fetch(TC_TTS_URL, opts).then(function (res) {
+      if (timer) clearTimeout(timer);
+      if (!res.ok) {
+        return res.text().then(function (txt) { throw tcHttpErr(res.status || 0, txt); },
+          function () { throw tcHttpErr(res.status || 0, ''); });
+      }
+      return res.arrayBuffer().then(function (buf) {
+        if (!buf || buf.byteLength < 44) throw tcErr('empty', res.status || 0, 'empty audio');
+        rec.arrayBuffer = buf;
+        rec.status = 'ready';
+        return rec;
+      });
+    }, function (err) {
+      if (timer) clearTimeout(timer);
+      if (err && err.name === 'AbortError') throw tcErr('timeout', 0, '');
+      throw tcErr('network', 0, err && err.message);
+    }).catch(function (err) {
+      rec.status = 'error';
+      if (tc.cache[key] === rec) { try { delete tc.cache[key]; } catch (e) { tc.cache[key] = null; } }
+      throw (err && err.kind) ? err : tcErr('http', 0, String(err));
+    });
+
+    // 캐시가 너무 커지지 않게 오래된 것 정리 (완료된 것만)
+    var keys = Object.keys(tc.cache);
+    if (keys.length > 60) {
+      for (var i = 0; i < keys.length - 40; i++) {
+        var old = tc.cache[keys[i]];
+        if (old && old.status !== 'pending') { try { delete tc.cache[keys[i]]; } catch (e) {} }
+      }
+    }
+    return rec;
+  }
+
+  function tcDecode(rec) {
+    if (rec.audioBuffer) return Promise.resolve(rec.audioBuffer);
+    if (rec.decoded) return rec.decoded;
+    var ac = tcEnsureAc();
+    if (!ac || typeof ac.decodeAudioData !== 'function' || !rec.arrayBuffer) {
+      return Promise.reject(tcErr('decode', 0, 'no audio'));
+    }
+    var copy = rec.arrayBuffer.slice(0);
+    rec.decoded = new Promise(function (resolve, reject) {
+      var done = false;
+      function ok(buf) { if (done) return; done = true; rec.audioBuffer = buf; resolve(buf); }
+      function fail(e) { if (done) return; done = true; rec.decoded = null; reject(tcErr('decode', 0, e && e.message ? e.message : 'decode error')); }
+      try {
+        var r = ac.decodeAudioData(copy, ok, fail);
+        if (r && typeof r.then === 'function') r.then(ok, fail);
+      } catch (e) { fail(e); }
+    });
+    return rec.decoded;
+  }
+
+  function tcStopPlayback() {
+    if (tc.srcTimer) { clearTimeout(tc.srcTimer); tc.srcTimer = null; }
+    if (tc.srcNode) {
+      var s = tc.srcNode;
+      tc.srcNode = null;
+      try { s.onended = null; } catch (e) {}
+      try { s.stop(); } catch (e) {}
+      try { s.disconnect(); } catch (e) {}
+    }
+  }
+
+  function tcPlayBuffer(rec, buf, text, token) {
+    var ac = tcEnsureAc();
+    if (!ac) { speakDevice(text, token); return; }
+    var src;
+    try {
+      src = ac.createBufferSource();
+      src.buffer = buf;
+      src.connect(ac.destination);
+    } catch (e) { speakDevice(text, token); return; }
+    tc.srcNode = src;
+    var dur = (buf && isFinite(buf.duration)) ? buf.duration : 5;
+    if (tc.srcTimer) clearTimeout(tc.srcTimer);
+    tc.srcTimer = setTimeout(function () {
+      if (tc.srcNode !== src) return;
+      tc.srcNode = null; tc.srcTimer = null;
+      try { src.onended = null; } catch (e) {}
+      try { src.stop(); } catch (e) {}
+      finishSpeech(token);
+    }, dur * 1000 + 4000);
+    src.onended = function () {
+      if (tc.srcNode !== src) return;
+      tc.srcNode = null;
+      if (tc.srcTimer) { clearTimeout(tc.srcTimer); tc.srcTimer = null; }
+      finishSpeech(token);
+    };
+    try {
+      if (ac.state === 'suspended' && typeof ac.resume === 'function') {
+        var pr = ac.resume();
+        if (pr && typeof pr.catch === 'function') pr.catch(function () {});
+      }
+    } catch (e) {}
+    try { src.start(0); } catch (e) {
+      tc.srcNode = null;
+      if (tc.srcTimer) { clearTimeout(tc.srcTimer); tc.srcTimer = null; }
+      speakDevice(text, token);
+      return;
+    }
+    setSpeakingUI(true);
+  }
+
+  function speakAi(text, token) {
+    tcUnlockAudio();
+    var rec = tcGetOrFetch(text);
+    if (!rec) { speakDevice(text, token); return; }
+    rec.promise.then(function (r) {
+      if (speech.token !== token) return;
+      tcDecode(r).then(function (buf) {
+        if (speech.token !== token) return;
+        tcPlayBuffer(r, buf, text, token);
+      }, function () {
+        if (speech.token !== token) return;
+        toast('AI 성우 음성을 못 읽어요 · 기기 음성으로 읽을게요');
+        speakDevice(text, token);
+      });
+    }, function (err) {
+      if (speech.token !== token) return;
+      tcToastErr(err);
+      speakDevice(text, token);
+    });
+  }
+
+  /* =====================================================================
+     7) 말하기 (기기 음성 speechSynthesis · 공통)
+     ===================================================================== */
+  function refreshVoices() {
+    try {
+      var synth = window.speechSynthesis;
+      voices = (synth && typeof synth.getVoices === 'function') ? (synth.getVoices() || []) : [];
+    } catch (e) { voices = []; }
+  }
+  function pickVoice() {
+    if (!voices.length) refreshVoices();
+    var best = null, bestScore = -1;
+    for (var i = 0; i < voices.length; i++) {
+      var v = voices[i] || {};
+      var lang = String(v.lang || '').replace('_', '-').toLowerCase();
+      if (lang.indexOf('ko') !== 0) continue;
+      var score = 1;
+      if (lang === 'ko-kr') score = 3;
+      if (/premium|enhanced|yuna|sora/i.test(String(v.name || ''))) score += 1;
+      if (score > bestScore) { bestScore = score; best = v; }
+    }
+    return best;
+  }
+
+  /* iOS 는 사용자 탭 안에서 한 번 speak 를 해 줘야 이후 타이머(자동 안내)에서도 소리가 난다 */
+  function unlockSpeech() {
+    if (speechUnlocked) return;
+    var synth = window.speechSynthesis;
+    if (!synth || typeof window.SpeechSynthesisUtterance !== 'function' || typeof synth.speak !== 'function') return;
+    speechUnlocked = true;
+    try {
+      var u = new window.SpeechSynthesisUtterance(' ');
+      u.lang = 'ko-KR'; u.volume = 0; u.rate = 2;
+      synth.speak(u);
+    } catch (e) {}
+  }
+
+  function setSpeakingUI(on) {
+    speech.speaking = !!on;
+    if (el.resultCard) el.resultCard.classList.toggle('is-speaking', speech.speaking);
+    if (el.stopBtn) el.stopBtn.disabled = !speech.speaking;
+    if (el.replayBtn) el.replayBtn.disabled = !state.hasResult;
+    if (state.hasResult && el.resMeta && !el.resMode.classList.contains('is-busy')) {
+      el.resMeta.textContent = speech.speaking ? '🔊 말하는 중…' : state.lastMeta;
+    }
+  }
+
+  function finishSpeech(token) {
+    if (speech.token !== token) return;
+    var r = speech.pending;
+    speech.pending = null;
+    curUtter = null;
+    setSpeakingUI(false);
+    if (r) { try { r(true); } catch (e) {} }
+  }
+
+  function stopSpeaking() {
+    speech.token++;
+    var r = speech.pending;
+    speech.pending = null;
+    curUtter = null;
+    try {
+      var s = window.speechSynthesis;
+      if (s && (s.speaking || s.pending) && typeof s.cancel === 'function') s.cancel();
+    } catch (e) {}
+    tcStopPlayback();
+    setSpeakingUI(false);
+    if (r) { try { r(false); } catch (e) {} }
+  }
+
+  function speakDevice(text, token) {
+    var synth = window.speechSynthesis;
+    if (!synth || typeof window.SpeechSynthesisUtterance !== 'function' || typeof synth.speak !== 'function') {
+      finishSpeech(token);
+      return;
+    }
+    try { if (synth.speaking || synth.pending) synth.cancel(); } catch (e) {}
+    if (speech.token !== token) return;
+    var u = new window.SpeechSynthesisUtterance(text);
+    u.lang = 'ko-KR';
+    var v = pickVoice();
+    if (v) u.voice = v;
+    u.rate = 1.06;
+    u.pitch = 1.0;
+    u.volume = 1;
+    curUtter = u;
+    var finished = false;
+    var guard = null;
+    function done() {
+      if (finished) return;
+      finished = true;
+      if (guard) { clearTimeout(guard); guard = null; }
+      if (speech.token !== token) return;
+      finishSpeech(token);
+    }
+    u.onstart = function () { if (speech.token === token) setSpeakingUI(true); };
+    u.onend = done;
+    u.onerror = done;
+    guard = setTimeout(done, Math.min(30000, 3000 + text.length * 450));
+    setSpeakingUI(true);
+    try { synth.speak(u); } catch (e) { done(); }
+  }
+
+  /* 결과를 읽어 준다. 반환 Promise 는 재생이 끝나거나 멈추면 resolve(true/false) */
+  function speakText(text, opts) {
+    opts = opts || {};
+    text = trim(text);
+    return new Promise(function (resolve) {
+      if (!text) { resolve(false); return; }
+      var token = ++speech.token;
+      speech.pending = resolve;
+      var useAi = (state.voice === 'ai') && !!getTcKey() && !opts.deviceOnly;
+      setSpeakingUI(true);
+      if (useAi) speakAi(text, token);
+      else speakDevice(text, token);
+    });
+  }
+
+  /* =====================================================================
+     8) 자동 안내 (스마트 안경 모드)
+        응답 + 음성 재생이 완전히 끝난 뒤 AUTO_INTERVAL_MS(2.8초) 후 다음 프레임 캡처
+     ===================================================================== */
+  function clearAutoTimer() {
+    if (auto.timer) { clearTimeout(auto.timer); auto.timer = null; }
+  }
+
+  function updateAutoUI() {
+    var on = auto.on;
+    el.autoBtn.classList.toggle('is-on', on);
+    el.autoBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    el.autoState.textContent = on ? '켜짐' : '꺼짐';
+    el.autoPill.hidden = !on;
+    el.camCard.classList.toggle('is-auto', on);
+  }
+
+  function scheduleAuto(delay) {
+    clearAutoTimer();
+    if (!auto.on) return;
+    auto.timer = setTimeout(function () {
+      auto.timer = null;
+      if (!auto.on) return;
+      if (state.busy || speech.pending) { scheduleAuto(500); return; }
+      runAnalysis('auto');
+    }, (delay == null ? AUTO_INTERVAL_MS : delay));
+  }
+
+  function setAuto(on) {
+    on = !!on;
+    if (on === auto.on) return;
+    if (on) {
+      if (!getKey()) {
+        toast('자동 안내를 쓰려면 Gemini 키가 필요해요');
+        openKeySheet('key');
+        return;
+      }
+      auto.on = true;
+      auto.fails = 0;
+      state.lastAuto = '';
+      unlockSpeech();
+      tcUnlockAudio();
+      updateAutoUI();
+      scheduleAuto(250);
+    } else {
+      auto.on = false;
+      clearAutoTimer();
+      updateAutoUI();
+      var wasAutoRun = (state.currentMode === 'auto' && (state.busy || speech.pending));
+      if (wasAutoRun) {
+        state.runId++;          // 늦게 오는 응답은 무시
+        state.busy = false;
+        setBusyUI(null);
+        stopSpeaking();
+        restoreResMode();
+      }
+    }
+  }
+
+  /* =====================================================================
+     9) 분석 실행 · 결과 표시
+     ===================================================================== */
+  function setBusyUI(mode) {
+    el.walkBtn.classList.toggle('is-busy', mode === 'walk');
+    el.readBtn.classList.toggle('is-busy', mode === 'read');
+    if (mode) {
+      el.resMode.textContent = '⏳ ' + modeLabel(mode) + ' 분석 중…';
+      el.resMode.className = 'res-mode is-busy';
+    }
+  }
+  function restoreResMode() {
+    el.resMode.className = 'res-mode';
+    if (state.hasResult) {
+      el.resMode.textContent = modeLabel(state.lastMode);
+      el.resMeta.textContent = state.lastMeta;
+    } else {
+      el.resMode.textContent = '준비됨';
+      el.resMeta.textContent = '';
+    }
+  }
+
+  function fmtTime() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+
+  function showResult(mode, text, model) {
+    state.hasResult = true;
+    state.lastText = text;
+    state.lastMode = mode;
+    state.lastModel = model;
+    state.lastMeta = (model === 'speech' ? '' : model) + ' · ' + fmtTime();
+    el.resMode.textContent = modeLabel(mode);
+    el.resMode.className = 'res-mode';
+    el.resMeta.textContent = state.lastMeta;
+    el.resultText.textContent = text;
+    el.replayBtn.disabled = false;
+    el.stopBtn.disabled = true;
+    hideHint();
+  }
+
+  function runAnalysis(mode, extra) {
+    extra = extra || {};
+    if (!getKey()) {
+      toast('Gemini 키를 넣어 주세요');
+      openKeySheet('key');
+      if (auto.on) setAuto(false);
+      return;
+    }
+    var frame = captureFrame();
+    if (!frame) {
+      if (mode === 'auto') {
+        auto.fails = (auto.fails || 0) + 1;
+        if (auto.fails >= 5) { setAuto(false); toast('카메라 화면이 없어 자동 안내를 멈췄어요'); }
+        else scheduleAuto(1200);
+        return;
+      }
+      toast('카메라 화면이 아직 없어요. 🖼 사진으로 테스트해 주세요');
+      showHint('카메라 권한을 허용하거나, 화면 오른쪽 위 🖼 사진으로 테스트를 눌러 주세요.');
+      return;
+    }
+    auto.fails = 0;
+    var myRun = ++state.runId;
+    clearAutoTimer();
+    if (speech.pending) stopSpeaking();
+    state.busy = true;
+    state.currentMode = mode;
+    setBusyUI(mode);
+    var prompt = buildPrompt(mode, extra);
+
+    callVision(mode, prompt, frame).then(function (res) {
+      if (myRun !== state.runId) return;
+      state.busy = false;
+      setBusyUI(null);
+      if (mode === 'auto') state.lastAuto = res.text;
+      showResult(mode, res.text, res.model);
+      return speakText(res.text, {}).then(function () {
+        if (myRun !== state.runId) return;
+        if (auto.on) scheduleAuto(AUTO_INTERVAL_MS);
+      });
+    }, function (err) {
+      if (myRun !== state.runId) return;
+      state.busy = false;
+      setBusyUI(null);
+      var msg = handleVisionError(err, mode);
+      if (mode === 'auto') {
+        if (err && err.kind === 'nokey') { setAuto(false); return; }
+        if (auto.on) scheduleAuto(AUTO_ERR_INTERVAL_MS);
+        return;
+      }
+      if (msg) {
+        speakText(msg, { deviceOnly: true }).then(function () {
+          if (myRun !== state.runId) return;
+          if (auto.on) scheduleAuto(AUTO_INTERVAL_MS);
+        });
+      } else if (auto.on) {
+        scheduleAuto(AUTO_INTERVAL_MS);
+      }
+    });
+  }
+
+  function onPrimary(mode) {
+    unlockSpeech();
+    tcUnlockAudio();
+    runAnalysis(mode);
+  }
+
+  function replay() {
+    var t = state.lastText;
+    if (!t) return;
+    unlockSpeech();
+    tcUnlockAudio();
+    clearAutoTimer();
+    if (speech.pending) stopSpeaking();
+    speakText(t, {}).then(function () {
+      if (auto.on && !state.busy) scheduleAuto(AUTO_INTERVAL_MS);
+    });
+  }
+
+  /* =====================================================================
+     10) 질문하기 (음성인식 또는 글 입력)
+     ===================================================================== */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  function hasSR() { return typeof SR === 'function'; }
+
+  function openAskSheet(autoListen) {
+    el.askSheet.hidden = false;
+    el.askInput.value = '';
+    el.askListen.hidden = true;
+    el.askNote.hidden = false;
+    el.askNote.textContent = '지금 카메라 화면을 보고 대답해 드려요.';
+    if (hasSR() && autoListen) {
+      el.askNote.textContent = '말로 질문하거나 아래에 글로 써도 돼요.';
+      startListening();
+    } else {
+      if (!hasSR()) el.askNote.textContent = '이 브라우저에서는 음성 인식을 못 써요. 아래에 질문을 글로 써 주세요.';
+      setTimeout(function () { try { el.askInput.focus(); } catch (e) {} }, 80);
+    }
+  }
+  function closeAskSheet() {
+    try { if (recog) recog.abort(); } catch (e) {}
+    listening = false;
+    el.askListen.hidden = true;
+    el.askSheet.hidden = true;
+  }
+
+  function startListening() {
+    if (!hasSR()) return false;
+    try {
+      if (recog) { try { recog.abort(); } catch (e) {} }
+      recog = new SR();
+      recog.lang = 'ko-KR';
+      recog.interimResults = false;
+      recog.continuous = false;
+      recog.maxAlternatives = 1;
+      recog.onresult = function (e) {
+        var t = '';
+        try { t = trim(e.results[0][0].transcript); } catch (err) { t = ''; }
+        listening = false; el.askListen.hidden = true;
+        if (t) { el.askInput.value = t; submitQuestion(); }
+        else { el.askNote.hidden = false; el.askNote.textContent = '말을 못 알아들었어요. 아래에 글로 써 주세요.'; }
+      };
+      recog.onerror = function (e) {
+        listening = false; el.askListen.hidden = true; el.askNote.hidden = false;
+        var code = e && e.error;
+        el.askNote.textContent = (code === 'not-allowed' || code === 'service-not-allowed')
+          ? '마이크 권한이 필요해요. 아래에 글로 질문을 써 주세요.'
+          : '말을 못 알아들었어요. 아래에 글로 질문을 써 주세요.';
+      };
+      recog.onend = function () { listening = false; el.askListen.hidden = true; };
+      recog.start();
+      listening = true;
+      el.askListen.hidden = false;
+      el.askNote.hidden = true;
+      return true;
+    } catch (e) {
+      listening = false;
+      el.askListen.hidden = true; el.askNote.hidden = false;
+      el.askNote.textContent = '말로 질문을 못 했어요. 아래에 글로 써 주세요.';
+      return false;
+    }
+  }
+
+  function submitQuestion() {
+    var q = trim(el.askInput.value);
+    if (!q) { el.askNote.hidden = false; el.askNote.textContent = '질문을 입력해 주세요.'; return; }
+    closeAskSheet();
+    unlockSpeech();
+    tcUnlockAudio();
+    runAnalysis('ask', { question: q });
+  }
+
+  /* =====================================================================
+     11) 초기화 · 이벤트 연결
+     ===================================================================== */
+  function cacheEls() {
+    ['keyBtn', 'keyBtnText', 'camCard', 'cam', 'photoView', 'camState', 'autoPill', 'photoBtn', 'photoBtnText', 'photoInput',
+     'camError', 'camErrorText', 'camRetry', 'strideChip', 'walkBtn', 'readBtn', 'autoBtn', 'autoState', 'askBtn',
+     'voiceDevice', 'voiceAi', 'resultCard', 'resMode', 'resMeta', 'resultText', 'resHint', 'replayBtn', 'stopBtn',
+     'keySheet', 'keySheetBackdrop', 'keySheetClose', 'keyState', 'keyStateText', 'keyInput', 'keyPeek', 'keySave', 'keyDelete',
+     'tcKeyState', 'tcKeyInput', 'tcKeyPeek', 'tcKeySave', 'tcKeyDelete', 'strideSec', 'strideState', 'strideChips', 'strideExample',
+     'askSheet', 'askBackdrop', 'askClose', 'askListen', 'askNote', 'askInput', 'askSend', 'askCancel', 'toast', 'workCanvas'
+    ].forEach(function (id) { el[id] = $(id); });
+    el.camVideo = el.cam;
+    el.canvas = el.workCanvas;
+  }
+
+  function bindEvents() {
+    el.keyBtn.addEventListener('click', function () { openKeySheet(null); });
+    el.keySheetClose.addEventListener('click', closeKeySheet);
+    el.keySheetBackdrop.addEventListener('click', closeKeySheet);
+    el.keyPeek.addEventListener('click', function () {
+      var show = el.keyInput.type === 'password';
+      el.keyInput.type = show ? 'text' : 'password';
+      el.keyPeek.textContent = show ? '숨기기' : '보기';
+      el.keyPeek.setAttribute('aria-pressed', show ? 'true' : 'false');
+    });
+    el.keySave.addEventListener('click', function () {
+      var v = trim(el.keyInput.value);
+      if (!v) { toast('키를 붙여넣어 주세요'); return; }
+      lsSet(LS.key, v);
+      state.keySource = '';
+      el.keyInput.value = '';
+      updateKeyUI();
+      closeKeySheet();
+      toast('Gemini 키를 저장했어요');
+    });
+    el.keyDelete.addEventListener('click', function () {
+      lsDel(LS.key);
+      state.keySource = '';
+      el.keyInput.value = '';
+      updateKeyUI();
+      toast('이 폰에 저장된 Gemini 키를 지웠어요');
+    });
+    el.tcKeyPeek.addEventListener('click', function () {
+      var show = el.tcKeyInput.type === 'password';
+      el.tcKeyInput.type = show ? 'text' : 'password';
+      el.tcKeyPeek.textContent = show ? '숨기기' : '보기';
+      el.tcKeyPeek.setAttribute('aria-pressed', show ? 'true' : 'false');
+    });
+    el.tcKeySave.addEventListener('click', function () {
+      var v = trim(el.tcKeyInput.value);
+      if (!v) { toast('타입캐스트 키를 붙여넣어 주세요'); return; }
+      lsSet(LS.tcKey, v);
+      state.tcSource = '';
+      el.tcKeyInput.value = '';
+      updateKeyUI();
+      updateVoiceUI();
+      toast('타입캐스트 키를 저장했어요');
+    });
+    el.tcKeyDelete.addEventListener('click', function () {
+      lsDel(LS.tcKey);
+      state.tcSource = '';
+      el.tcKeyInput.value = '';
+      if (state.voice === 'ai') { state.voice = 'device'; lsSet(LS.voice, 'device'); }
+      updateKeyUI();
+      updateVoiceUI();
+      toast('저장된 타입캐스트 키를 지웠어요');
+    });
+
+    el.strideChip.addEventListener('click', function () { openKeySheet('stride'); });
+    el.strideChips.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('.stride-opt') : null;
+      if (!b) return;
+      setStride(b.getAttribute('data-cm'));
+    });
+
+    el.voiceDevice.addEventListener('click', function () { selectVoice('device'); });
+    el.voiceAi.addEventListener('click', function () { selectVoice('ai'); });
+
+    el.walkBtn.addEventListener('click', function () { onPrimary('walk'); });
+    el.readBtn.addEventListener('click', function () { onPrimary('read'); });
+
+    el.autoBtn.addEventListener('click', function () {
+      unlockSpeech();
+      tcUnlockAudio();
+      setAuto(!auto.on);
+    });
+
+    el.askBtn.addEventListener('click', function () {
+      unlockSpeech();
+      tcUnlockAudio();
+      openAskSheet(true);
+    });
+    el.askClose.addEventListener('click', closeAskSheet);
+    el.askCancel.addEventListener('click', closeAskSheet);
+    el.askBackdrop.addEventListener('click', closeAskSheet);
+    el.askSend.addEventListener('click', submitQuestion);
+    el.askInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitQuestion(); } });
+    el.askSheet.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('.ask-chip') : null;
+      if (!b) return;
+      el.askInput.value = b.getAttribute('data-q') || '';
+      submitQuestion();
+    });
+
+    el.replayBtn.addEventListener('click', replay);
+    el.stopBtn.addEventListener('click', function () {
+      if (auto.on) { setAuto(false); toast('자동 안내를 멈췄어요'); }
+      stopSpeaking();
+    });
+
+    el.photoInput.addEventListener('change', function () {
+      var f = this.files && this.files[0];
+      if (f) loadPhotoFile(f);
+      try { this.value = ''; } catch (e) {}
+    });
+    el.photoView.addEventListener('click', function () { if (cam.usePhoto) backToCamera(); });
+    el.camRetry.addEventListener('click', function () { cam.error = ''; updateCamUI(); startCamera(); });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        if (!el.keySheet.hidden) closeKeySheet();
+        if (!el.askSheet.hidden) closeAskSheet();
+      }
+    });
+  }
+
+  function init() {
+    cacheEls();
+    state.stride = getStride();
+    state.voice = (lsGet(LS.voice) === 'ai') ? 'ai' : 'device';
+    initKeys();
+    if (state.voice === 'ai' && !getTcKey()) state.voice = 'device';
+    updateStrideUI();
+    updateVoiceUI();
+    updateAutoUI();
+    restoreResMode();
+    bindEvents();
+    refreshVoices();
+    if (window.speechSynthesis) {
+      try {
+        if (typeof window.speechSynthesis.addEventListener === 'function') window.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+        else window.speechSynthesis.onvoiceschanged = refreshVoices;
+      } catch (e) {}
+    }
+    startCamera();
+    window.addEventListener('pagehide', function () {
+      if (cam.stream) { try { cam.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} }
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
