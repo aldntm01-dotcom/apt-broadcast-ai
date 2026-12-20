@@ -185,6 +185,15 @@
   .btn-tonal:active:not(:disabled){transform:scale(.98)}
   .btn-tonal:disabled{opacity:.5;cursor:not-allowed}
 
+  /* ---------- 카톡·메신저로 보내기 (음성 · 카드) ---------- */
+  .sub-actions--share{margin-top:7px}
+  .btn-share{background:rgba(2,132,199,.10);border-color:rgba(2,132,199,.24);color:#0A5A78;font-weight:800}
+  .btn-share svg{color:var(--teal)}
+  .btn-share:active:not(:disabled){background:rgba(2,132,199,.16)}
+  .btn-share.is-loading{opacity:.72;cursor:progress}
+  .btn-share.is-loading svg{animation:sharePulse .9s ease-in-out infinite}
+  @keyframes sharePulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.86);opacity:.55}}
+
   /* ---------- 최근 문장 ---------- */
   .recent{padding:2px 2px 0}
   .recent-head{display:flex;align-items:center;justify-content:space-between;padding:2px 4px 7px}
@@ -410,6 +419,16 @@
         <button id="copyBtn" class="btn-tonal" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="12" rx="2.4"/><path d="M15.5 8.5V6.4A2.4 2.4 0 0 0 13.1 4H6.4A2.4 2.4 0 0 0 4 6.4v7.1a2.4 2.4 0 0 0 2.4 2.4h2.1"/></svg>
           <span id="copyBtnText">복사</span>
+        </button>
+      </div>
+      <div class="sub-actions sub-actions--share" role="group" aria-label="카톡·메신저로 보내기">
+        <button id="shareVoiceBtn" class="btn-tonal btn-share" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.8v4.4h3.4l4.4 3.6V6.2L7.4 9.8z"/><path d="M15.4 9.7a3.6 3.6 0 0 1 0 4.6"/><path d="M18 7.2a7.2 7.2 0 0 1 0 9.6"/></svg>
+          <span id="shareVoiceText">음성 보내기</span>
+        </button>
+        <button id="shareCardBtn" class="btn-tonal btn-share" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="8.6" cy="10" r="1.5"/><path d="M4.5 16.5l4.6-4.2 3.4 3 2.6-2.3 4.4 3.8"/></svg>
+          <span id="shareCardText">카드 보내기</span>
         </button>
       </div>
     </section>
@@ -1511,6 +1530,383 @@
   }
 
   /* =====================================================================
+     8.5) 카톡·메신저로 보내기 — 음성 파일(.wav) · 메시지 카드(.png)
+     ===================================================================== */
+  var SHARE_VOICE_FILE = 'daeshin_malhae.wav';
+  var SHARE_CARD_FILE = 'daeshin_malhae_card.png';
+  var CARD_W = 1080;
+  var CARD_H = 1350;
+  var CARD_FONT = '"Pretendard","Noto Sans KR","Apple SD Gothic Neo","Hiragino Sans","Malgun Gothic","Noto Sans CJK KR",sans-serif';
+  var CARD_EMOJI_FONT = '"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",' + CARD_FONT;
+  var shareBusy = { voice: false, card: false };
+
+  function canShareFiles(files) {
+    try {
+      return !!(navigator.share && typeof navigator.canShare === 'function' && navigator.canShare({ files: files }));
+    } catch (e) { return false; }
+  }
+
+  function downloadBlob(blob, name) {
+    try {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.rel = 'noopener';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 4000);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /* navigator.share({files}) 로 보내고, 지원하지 않으면 파일 다운로드로 폴백 */
+  function shareFiles(files, extra, fallbackMsg) {
+    var fallback = function () {
+      if (downloadBlob(files[0], files[0].name)) toast(fallbackMsg || '공유 대신 파일로 저장했어요');
+      else toast('공유를 지원하지 않아요');
+      return 'fallback';
+    };
+    if (!canShareFiles(files)) return Promise.resolve(fallback());
+    var data = { files: files, title: (extra && extra.title) || '대신말해' };
+    if (extra && extra.text) data.text = extra.text;
+    try {
+      return navigator.share(data).then(function () { return 'shared'; }, function (err) {
+        if (err && err.name === 'AbortError') return 'aborted';   // 사용자가 공유 창을 닫음
+        return fallback();
+      });
+    } catch (e) {
+      return Promise.resolve(fallback());
+    }
+  }
+
+  function setShareBusy(which, busy) {
+    shareBusy[which] = !!busy;
+    var btn = which === 'voice' ? el.shareVoiceBtn : el.shareCardBtn;
+    var label = which === 'voice' ? el.shareVoiceText : el.shareCardText;
+    if (!btn || !label) return;
+    btn.disabled = !!busy;
+    btn.classList.toggle('is-loading', !!busy);
+    if (which === 'voice') label.textContent = busy ? '음성 준비 중…' : '음성 보내기';
+    else label.textContent = busy ? '카드 준비 중…' : '카드 보내기';
+  }
+
+  function shareVoiceFile(rec) {
+    var blob;
+    try { blob = new Blob([rec.arrayBuffer], { type: 'audio/wav' }); }
+    catch (e) { toast('음성 파일을 만들지 못했어요'); return; }
+    var file = null;
+    try { file = new File([blob], SHARE_VOICE_FILE, { type: 'audio/wav' }); }
+    catch (e) { file = null; }   // File 생성자를 지원하지 않으면 다운로드로 폴백
+    if (!file) {
+      if (downloadBlob(blob, SHARE_VOICE_FILE)) toast('음성 파일로 저장했어요');
+      else toast('음성 파일을 만들지 못했어요');
+      return;
+    }
+    shareFiles([file], { title: '대신말해', text: trim(el.resultText.value) }, '공유 대신 음성 파일로 저장했어요');
+  }
+
+  function shareVoice() {
+    var text = trim(el.resultText.value);
+    if (!text) { toast('보낼 문장이 없어요'); return; }
+    if (!getTcKey() || isDeviceVoice()) {
+      toast('AI 성우 목소리를 선택하면 음성 파일로 보낼 수 있어요');
+      return;
+    }
+    if (shareBusy.voice) return;
+    var toneKey = state.curTone;
+    var voiceId = tcVoiceIdFor(toneKey, state.voiceSel);
+    var key = tcCacheKey(text, toneKey, voiceId);
+    var rec = tc.cache[key];
+    if (rec && rec.status === 'ready' && rec.arrayBuffer) {
+      if (state.speaking || state.ttsLoading) stopSpeaking();
+      shareVoiceFile(rec);   // 캐시된 음성 — 클릭 안에서 바로 공유 창을 열어 iOS 제스처를 유지
+      return;
+    }
+    setShareBusy('voice', true);
+    if (!rec || rec.status !== 'pending') rec = tcFetch(text, toneKey, voiceId);
+    if (!rec || !rec.promise) {
+      setShareBusy('voice', false);
+      toast('AI 성우 음성을 만들지 못했어요');
+      return;
+    }
+    rec.promise.then(function (r) {
+      setShareBusy('voice', false);
+      if (state.speaking || state.ttsLoading) stopSpeaking();
+      if (r && r.arrayBuffer) shareVoiceFile(r);
+    }, function (err) {
+      setShareBusy('voice', false);
+      var kind = err && err.kind;
+      if (kind === 'credit' || kind === 'quota') toast('타입캐스트 한도에 걸려 음성 파일을 만들지 못했어요');
+      else if (kind === 'auth') toast('타입캐스트 키가 맞지 않아 음성 파일을 만들지 못했어요');
+      else toast('AI 성우 음성을 못 만들어요 · 잠시 후 다시 시도해 주세요');
+    });
+  }
+
+  /* ---------- 메시지 카드 그리기 (1080×1350, 하늘빛 유리 테마) ---------- */
+  function cardRoundRect(ctx, x, y, w, h, r) {
+    var rad = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  function cardWrapLines(ctx, text, maxWidth) {
+    var out = [];
+    var paras = String(text).split(/\r?\n/);
+    for (var p = 0; p < paras.length; p++) {
+      var para = trim(paras[p]);
+      if (!para) { if (out.length) out.push(''); continue; }
+      var words = para.split(/\s+/);
+      var line = '';
+      for (var i = 0; i < words.length; i++) {
+        var w = words[i];
+        var cand = line ? line + ' ' + w : w;
+        if (ctx.measureText(cand).width <= maxWidth) { line = cand; continue; }
+        if (line) { out.push(line); line = ''; }
+        if (ctx.measureText(w).width <= maxWidth) { line = w; continue; }
+        var chunk = '';
+        for (var c = 0; c < w.length; c++) {
+          var next = chunk + w.charAt(c);
+          if (chunk && ctx.measureText(next).width > maxWidth) { out.push(chunk); chunk = w.charAt(c); }
+          else chunk = next;
+        }
+        line = chunk;
+      }
+      if (line) out.push(line);
+    }
+    return out;
+  }
+
+  function cardDrawMark(ctx, x, y, size) {
+    var g = ctx.createLinearGradient(x, y, x + size, y + size);
+    g.addColorStop(0, '#0EA5E9');
+    g.addColorStop(0.48, '#0284C7');
+    g.addColorStop(1, '#0D9488');
+    cardRoundRect(ctx, x, y, size, size, size * 0.235);
+    ctx.fillStyle = g;
+    ctx.fill();
+    var s = size / 64;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    cardRoundRect(ctx, 11, 12, 42, 33, 12);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(22, 42.5); ctx.lineTo(17.5, 54); ctx.lineTo(31, 44.5);
+    ctx.closePath();
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+    ctx.beginPath(); ctx.arc(23, 28.5, 3.3, 0, Math.PI * 2); ctx.fillStyle = '#0EA5E9'; ctx.fill();
+    ctx.beginPath(); ctx.arc(32, 28.5, 3.3, 0, Math.PI * 2); ctx.fillStyle = '#0284C7'; ctx.fill();
+    ctx.beginPath(); ctx.arc(41, 28.5, 3.3, 0, Math.PI * 2); ctx.fillStyle = '#0D9488'; ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(54, 8.5); ctx.lineTo(55.4, 11.9); ctx.lineTo(58.8, 13.3); ctx.lineTo(55.4, 14.7);
+    ctx.lineTo(54, 18.1); ctx.lineTo(52.6, 14.7); ctx.lineTo(49.2, 13.3); ctx.lineTo(52.6, 11.9);
+    ctx.closePath();
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawShareCard(ctx, opt) {
+    var W = CARD_W, H = CARD_H;
+    var text = String(opt.text || '');
+    var tone = TONES[opt.tone] || TONES.comic;
+    var target = trim(opt.target || '');
+
+    /* 1) 하늘빛 유리 배경 */
+    var bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#EEF7FF');
+    bg.addColorStop(0.42, '#ECF7FB');
+    bg.addColorStop(1, '#E9FBF3');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    function glow(cx, cy, rx, ry, rgb, a) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(1, ry / rx);
+      var g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+      g.addColorStop(0, 'rgba(' + rgb + ',' + a + ')');
+      g.addColorStop(1, 'rgba(' + rgb + ',0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    glow(90, 120, 620, 460, '190,224,255', 0.95);
+    glow(W - 40, 240, 580, 430, '184,240,226', 0.9);
+    glow(W - 100, 780, 560, 380, '214,241,255', 0.8);
+    glow(110, H - 90, 680, 440, '203,235,255', 0.85);
+    glow(W / 2, H / 2, 720, 720, '255,255,255', 0.55);
+
+    /* 2) 유리 카드 */
+    var pad = 72;
+    var cx0 = pad, cy0 = 150, cw = W - pad * 2, ch = 1050;
+    ctx.save();
+    ctx.shadowColor = 'rgba(23,96,128,0.16)';
+    ctx.shadowBlur = 72;
+    ctx.shadowOffsetY = 28;
+    cardRoundRect(ctx, cx0, cy0, cw, ch, 68);
+    var cardGrad = ctx.createLinearGradient(0, cy0, 0, cy0 + ch);
+    cardGrad.addColorStop(0, 'rgba(255,255,255,0.91)');
+    cardGrad.addColorStop(1, 'rgba(255,255,255,0.76)');
+    ctx.fillStyle = cardGrad;
+    ctx.fill();
+    ctx.restore();
+    cardRoundRect(ctx, cx0, cy0, cw, ch, 68);
+    ctx.strokeStyle = 'rgba(255,255,255,0.98)'; ctx.lineWidth = 4; ctx.stroke();
+    cardRoundRect(ctx, cx0 + 2, cy0 + 2, cw - 4, ch - 4, 66);
+    ctx.strokeStyle = 'rgba(2,132,199,0.13)'; ctx.lineWidth = 2; ctx.stroke();
+
+    /* 3) 머리: 로고 + 이름 + 부제 */
+    var left = cx0 + 62;
+    var top = cy0 + 56;
+    cardDrawMark(ctx, left, top, 76);
+    var wx = left + 76 + 22;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = '900 50px ' + CARD_FONT;
+    ctx.fillStyle = '#0F172A';
+    ctx.fillText('대신', wx, top + 43);
+    var wDaesin = ctx.measureText('대신').width;
+    var wg = ctx.createLinearGradient(wx, top, wx + 210, top + 50);
+    wg.addColorStop(0, '#0369A1'); wg.addColorStop(0.48, '#0284C7'); wg.addColorStop(1, '#0D9488');
+    ctx.fillStyle = wg;
+    ctx.fillText('말해', wx + wDaesin, top + 43);
+    ctx.font = '600 25px ' + CARD_FONT;
+    ctx.fillStyle = '#5C7C8F';
+    ctx.fillText('말이 안 나올 땐, 내가 대신', wx, top + 78);
+
+    /* 4) 상대·톤 배지 */
+    var badges = [];
+    if (target) badges.push({ label: target + '에게', fill: 'rgba(2,132,199,0.10)', stroke: 'rgba(2,132,199,0.22)', color: '#0A6A96', font: '800 %dpx ' + CARD_FONT });
+    badges.push({ label: tone.emoji + ' ' + tone.label, fill: 'rgba(13,148,136,0.12)', stroke: 'rgba(13,148,136,0.26)', color: '#0B6B62', font: '800 %dpx ' + CARD_EMOJI_FONT });
+    var badgeY = cy0 + 178;
+    var badgeH = 62;
+    var badgeMaxW = cw - 124;
+    var badgeGap = 14;
+    var bSize = 28;
+    var totalW = 0;
+    for (; bSize >= 18; bSize -= 2) {
+      totalW = 0;
+      for (var ti = 0; ti < badges.length; ti++) {
+        ctx.font = badges[ti].font.replace('%d', String(bSize));
+        totalW += ctx.measureText(badges[ti].label).width + 60;
+      }
+      totalW += badgeGap * (badges.length - 1);
+      if (totalW <= badgeMaxW) break;
+    }
+    var oneRow = totalW <= badgeMaxW;
+    var bx = left;
+    var by = badgeY;
+    ctx.textBaseline = 'middle';
+    for (var bi = 0; bi < badges.length; bi++) {
+      var bd = badges[bi];
+      var fs = oneRow ? bSize : 26;
+      ctx.font = bd.font.replace('%d', String(fs));
+      var bw = ctx.measureText(bd.label).width + 60;
+      cardRoundRect(ctx, bx, by, bw, badgeH, badgeH / 2);
+      ctx.fillStyle = bd.fill; ctx.fill();
+      ctx.strokeStyle = bd.stroke; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = bd.color; ctx.textAlign = 'center';
+      ctx.fillText(bd.label, bx + bw / 2, by + badgeH / 2 + 1);
+      if (oneRow) bx += bw + badgeGap;
+      else by += badgeH + 12;
+    }
+    var badgesBottom = oneRow ? (badgeY + badgeH) : (badgeY + (badges.length - 1) * (badgeH + 12) + badgeH);
+
+    /* 5) 메시지 본문 — 영역에 맞춰 글자 크기 자동 조절 */
+    var footTop = cy0 + ch - 136;
+    var bodyTop = badgesBottom + 46;
+    var bodyBottom = footTop - 26;
+    var bodyH = bodyBottom - bodyTop;
+    var bodyW = cw - 128;
+    var sizes = [60, 56, 52, 48, 44, 40, 36, 32, 28, 25];
+    var chosen = null;
+    for (var si = 0; si < sizes.length; si++) {
+      var sz = sizes[si];
+      ctx.font = '700 ' + sz + 'px ' + CARD_FONT;
+      var lines = cardWrapLines(ctx, text, bodyW);
+      var lh = Math.round(sz * 1.52);
+      chosen = { sz: sz, lines: lines, lh: lh, total: lines.length * lh };
+      if (chosen.total <= bodyH) break;
+    }
+    var ty = bodyTop + Math.max(0, (bodyH - chosen.total) / 2);
+    ctx.fillStyle = '#0B2A3C';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 ' + chosen.sz + 'px ' + CARD_FONT;
+    for (var li = 0; li < chosen.lines.length; li++) {
+      if (ty + chosen.lh * li + chosen.lh > bodyBottom + 4) break;
+      ctx.fillText(chosen.lines[li], W / 2, ty + chosen.lh * li + chosen.lh / 2);
+    }
+
+    /* 6) 카드 하단 로고·문구 */
+    ctx.font = '900 34px ' + CARD_FONT;
+    var f1 = '대신', f2 = '말해';
+    var fw1 = ctx.measureText(f1).width;
+    var fw2 = ctx.measureText(f2).width;
+    var fTotal = 40 + 14 + fw1 + fw2;
+    var fx = (W - fTotal) / 2;
+    cardDrawMark(ctx, fx, footTop, 40);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#0F172A';
+    ctx.fillText(f1, fx + 40 + 14, footTop + 32);
+    var fg = ctx.createLinearGradient(fx, footTop, fx + fTotal, footTop + 40);
+    fg.addColorStop(0, '#0369A1'); fg.addColorStop(0.48, '#0284C7'); fg.addColorStop(1, '#0D9488');
+    ctx.fillStyle = fg;
+    ctx.fillText(f2, fx + 40 + 14 + fw1, footTop + 32);
+    ctx.textAlign = 'center';
+    ctx.font = '600 24px ' + CARD_FONT;
+    ctx.fillStyle = '#5C7C8F';
+    ctx.fillText('말이 안 나올 땐, 내가 대신', W / 2, footTop + 40 + 46);
+
+    /* 7) 이미지 맨 아래 주소 */
+    ctx.font = '600 23px ' + CARD_FONT;
+    ctx.fillStyle = 'rgba(92,124,143,0.78)';
+    ctx.fillText('aldntm01-dotcom.github.io/apt-broadcast-ai/say', W / 2, H - 58);
+  }
+
+  function buildShareCardFile(text, target, toneKey) {
+    var canvas = document.createElement('canvas');
+    canvas.width = CARD_W;
+    canvas.height = CARD_H;
+    var ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('no 2d context');
+    drawShareCard(ctx, { text: text, target: target, tone: toneKey });
+    var url = canvas.toDataURL('image/png');   // toBlob 대신 동기 변환 — iOS 제스처 안에서 share 호출
+    var bin = atob(url.slice(url.indexOf(',') + 1));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new File([bytes], SHARE_CARD_FILE, { type: 'image/png' });
+  }
+
+  function shareCard() {
+    var text = trim(el.resultText.value);
+    if (!text) { toast('보낼 문장이 없어요'); return; }
+    if (shareBusy.card) return;
+    var target = (state.curCtx && state.curCtx.target) || '';
+    var file = null;
+    try { file = buildShareCardFile(text, target, state.curTone); }
+    catch (e) { file = null; }
+    if (!file) {
+      toast('카드 이미지를 만들지 못했어요');
+      return;
+    }
+    shareFiles([file], { title: '대신말해' }, '공유 대신 카드 이미지로 저장했어요');
+  }
+
+  /* =====================================================================
      9) 이벤트 연결
      ===================================================================== */
   function grabEls() {
@@ -1520,6 +1916,7 @@
       'resultCard', 'resultText', 'charCount', 'resultTag', 'eq',
       'voiceBox', 'voiceStatus', 'voiceChips',
       'speakBtn', 'speakBtnText', 'regenBtn', 'regenBtnText', 'copyBtn', 'copyBtnText',
+      'shareVoiceBtn', 'shareVoiceText', 'shareCardBtn', 'shareCardText',
       'recentSec', 'recentList', 'recentClear',
       'keySheet', 'keySheetClose', 'keyState', 'keyStateText', 'keyInput', 'keyPeek', 'keySave', 'keyDelete',
       'tcKeyState', 'tcKeyInput', 'tcKeyPeek', 'tcKeySave', 'tcKeyDelete',
@@ -1697,6 +2094,10 @@
         navigator.clipboard.writeText(text).then(done, fallback);
       } else fallback();
     });
+
+    /* 카톡·메신저로 보내기 (음성 · 카드) */
+    el.shareVoiceBtn.addEventListener('click', shareVoice);
+    el.shareCardBtn.addEventListener('click', shareCard);
 
     /* 최근 문장 */
     el.recentList.addEventListener('click', function (ev) {
