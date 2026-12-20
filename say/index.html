@@ -194,6 +194,19 @@
   .btn-share.is-loading svg{animation:sharePulse .9s ease-in-out infinite}
   @keyframes sharePulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.86);opacity:.55}}
 
+  /* ---------- 영상 카드 보내기 (카드 + 목소리) ---------- */
+  .video-share{margin-top:7px}
+  .btn-video{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:46px;padding:0 10px;border:1px solid rgba(2,132,199,.26);border-radius:14px;background:linear-gradient(135deg,rgba(2,132,199,.12) 0%,rgba(13,148,136,.12) 100%);box-shadow:0 2px 8px rgba(23,96,128,.07);font-size:13px;font-weight:800;color:#0A5A78;letter-spacing:-.02em;white-space:nowrap;transition:.15s}
+  .btn-video:active:not(:disabled){transform:scale(.985)}
+  .btn-video:disabled{opacity:.72;cursor:progress}
+  .btn-video .spinner{display:none;width:16px;height:16px;border-width:2.4px}
+  .btn-video.is-loading .spinner{display:block;border-color:rgba(2,132,199,.25);border-top-color:#0284C7;animation:spin .8s linear infinite}
+  .btn-video.is-ready{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 10px 20px rgba(2,132,199,.28),inset 0 1px 0 rgba(255,255,255,.25)}
+  .video-stage-wrap{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(11,42,60,.58);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:fade .16s ease-out}
+  .video-stage-card{display:flex;flex-direction:column;align-items:center;gap:14px;max-width:100%}
+  .video-stage-card canvas{display:block;width:min(64vw,248px);height:auto;aspect-ratio:4/5;border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.35);background:#EEF7FF}
+  .video-stage-text{display:inline-flex;align-items:center;gap:8px;margin:0;padding:9px 16px;border-radius:999px;background:rgba(11,42,60,.78);color:#fff;font-size:12.5px;font-weight:700;letter-spacing:-.01em}
+
   /* ---------- 최근 문장 ---------- */
   .recent{padding:2px 2px 0}
   .recent-head{display:flex;align-items:center;justify-content:space-between;padding:2px 4px 7px}
@@ -431,6 +444,12 @@
           <span id="shareCardText">카드 보내기</span>
         </button>
       </div>
+      <div class="video-share">
+        <button id="shareVideoBtn" class="btn-video" type="button">
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="shareVideoText">🎬 영상 카드 보내기 (카드+목소리)</span>
+        </button>
+      </div>
     </section>
 
     <!-- 최근 문장 -->
@@ -497,6 +516,14 @@
         <b>키 받는 곳</b> · typecast.ai 로그인 → 개발자(API) 메뉴 → API 키 복사 → 위 칸에 붙여넣고 [저장]
       </div>
     </div>
+  </div>
+</div>
+
+<!-- 영상 카드 만들기 (카드 + AI 성우 목소리) 미리보기 -->
+<div id="videoStage" class="video-stage-wrap" hidden role="status" aria-live="polite">
+  <div class="video-stage-card">
+    <canvas id="videoCanvas" width="720" height="900" aria-label="영상 카드 미리보기"></canvas>
+    <p class="video-stage-text"><span class="spinner" aria-hidden="true"></span><span id="videoStageText">영상 카드를 만드는 중…</span></p>
   </div>
 </div>
 
@@ -894,6 +921,7 @@
   }
 
   function tcClearCache() {
+    clearVideoReady();
     for (var k in tc.cache) {
       if (Object.prototype.hasOwnProperty.call(tc.cache, k)) {
         var r = tc.cache[k];
@@ -1148,6 +1176,7 @@
 
   function selectVoice(sel, silent) {
     if (!TC_VOICE_CHIPS[sel]) sel = 'auto';
+    clearVideoReady();
     state.voiceSel = sel;
     lsSet(LS.tcVoice, sel);
     var btns = el.voiceChips ? el.voiceChips.querySelectorAll('.vchip') : [];
@@ -1352,6 +1381,7 @@
 
   function showResult(text, toneKey, targetLabel, noScroll) {
     var t = TONES[toneKey] || TONES.comic;
+    clearVideoReady();
     el.resultCard.hidden = false;
     el.resultText.value = text;
     updateCount();
@@ -1534,11 +1564,25 @@
      ===================================================================== */
   var SHARE_VOICE_FILE = 'daeshin_malhae.wav';
   var SHARE_CARD_FILE = 'daeshin_malhae_card.png';
+  var SHARE_VIDEO_MP4 = 'daeshin_malhae_video.mp4';
+  var SHARE_VIDEO_WEBM = 'daeshin_malhae_video.webm';
   var CARD_W = 1080;
   var CARD_H = 1350;
+  var VIDEO_W = 720;
+  var VIDEO_H = 900;
+  /* iOS Safari 호환을 위해 mp4를 최우선으로, 없을 때만 webm 계열 */
+  var VIDEO_MIMES = [
+    'video/mp4;codecs=avc1,mp4a.40.2',
+    'video/mp4',
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm'
+  ];
   var CARD_FONT = '"Pretendard","Noto Sans KR","Apple SD Gothic Neo","Hiragino Sans","Malgun Gothic","Noto Sans CJK KR",sans-serif';
   var CARD_EMOJI_FONT = '"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",' + CARD_FONT;
   var shareBusy = { voice: false, card: false };
+  var videoShare = { busy: false, readyFile: null };
+  var VIDEO_BTN_IDLE = '🎬 영상 카드 보내기 (카드+목소리)';
 
   function canShareFiles(files) {
     try {
@@ -1907,6 +1951,328 @@
   }
 
   /* =====================================================================
+     8.6) 영상 카드 보내기 — 카드(720×900) + AI 성우 음성 하나로 (Canvas + WebAudio + MediaRecorder)
+     ===================================================================== */
+  function videoSupport() {
+    try {
+      if (typeof window.MediaRecorder === 'undefined') return false;
+      if (typeof window.MediaStream === 'undefined') return false;
+      if (typeof HTMLCanvasElement === 'undefined' || typeof HTMLCanvasElement.prototype.captureStream !== 'function') return false;
+      var Ctor = tcAudioCtor();
+      if (!Ctor || typeof Ctor.prototype.createMediaStreamDestination !== 'function') return false;
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function pickVideoMime() {
+    try {
+      if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return '';
+      for (var i = 0; i < VIDEO_MIMES.length; i++) {
+        if (MediaRecorder.isTypeSupported(VIDEO_MIMES[i])) return VIDEO_MIMES[i];
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function updateVideoBtn() {
+    if (!el.shareVideoBtn) return;
+    var ready = !videoShare.busy && !!videoShare.readyFile;
+    el.shareVideoBtn.disabled = !!videoShare.busy;
+    el.shareVideoBtn.classList.toggle('is-loading', !!videoShare.busy);
+    el.shareVideoBtn.classList.toggle('is-ready', ready);
+    if (el.shareVideoText) {
+      el.shareVideoText.textContent = videoShare.busy ? '영상 만드는 중…' : (ready ? '공유하기' : VIDEO_BTN_IDLE);
+    }
+  }
+
+  function setVideoBusy(b) {
+    videoShare.busy = !!b;
+    updateVideoBtn();
+  }
+
+  function clearVideoReady() {
+    if (!videoShare || !videoShare.readyFile) return;
+    videoShare.readyFile = null;
+    updateVideoBtn();
+  }
+
+  function showVideoStage(b) {
+    if (el.videoStage) el.videoStage.hidden = !b;
+  }
+
+  /* 스카이 글래스 카드를 720×900으로 그린 뒤, 맨 아래에 진행 막대를 그린다 */
+  function drawVideoFrame(ctx, opt, progress) {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, VIDEO_W, VIDEO_H);
+    ctx.scale(VIDEO_W / CARD_W, VIDEO_H / CARD_H);
+    drawShareCard(ctx, opt);
+    ctx.restore();
+    var padX = Math.round(72 * VIDEO_W / CARD_W);
+    var bw = VIDEO_W - padX * 2;
+    var bh = 6;
+    var by = VIDEO_H - 24;
+    cardRoundRect(ctx, padX, by, bw, bh, bh / 2);
+    ctx.fillStyle = 'rgba(2,132,199,0.16)';
+    ctx.fill();
+    var p = Math.max(0, Math.min(1, progress || 0));
+    if (p > 0) {
+      var fw = Math.max(bh, bw * p);
+      cardRoundRect(ctx, padX, by, fw, bh, bh / 2);
+      var g = ctx.createLinearGradient(padX, 0, padX + bw, 0);
+      g.addColorStop(0, '#0284C7');
+      g.addColorStop(1, '#0D9488');
+      ctx.fillStyle = g;
+      ctx.fill();
+    }
+  }
+
+  /* 녹화가 끝난 영상 파일 — 곧바로 공유를 시도하고, iOS 제스처 만료 등으로 막히면 '공유하기' 버튼으로 남긴다 */
+  function autoShareVideo(file) {
+    var clear = function () { videoShare.readyFile = null; updateVideoBtn(); };
+    var fallback = function () {
+      if (downloadBlob(file, file.name)) toast('공유 대신 영상 파일로 저장했어요');
+      else toast('공유를 지원하지 않아요');
+      clear();
+    };
+    var keepReady = function () {
+      updateVideoBtn();
+      toast('영상 카드를 만들었어요 · 공유하기를 눌러 보내세요');
+    };
+    var onReject = function (err) {
+      if (err && err.name === 'AbortError') { clear(); return; }       // 사용자가 공유 창을 닫음
+      if (err && err.name === 'NotAllowedError') { keepReady(); return; } // 제스처 만료 → 버튼 한 번 더 탭
+      fallback();
+    };
+    if (!canShareFiles([file])) { fallback(); return; }
+    try {
+      var pr = navigator.share({ files: [file], title: '대신말해' });
+      if (pr && typeof pr.then === 'function') pr.then(clear, onReject);
+      else clear();
+    } catch (e) {
+      if (e && e.name === 'NotAllowedError') keepReady();
+      else fallback();
+    }
+  }
+
+  /* '공유하기' 버튼을 다시 탭했을 때 — 새 탭 제스처 안에서 공유 창을 연다 */
+  function sendPreparedVideo() {
+    var file = videoShare.readyFile;
+    if (!file) return;
+    var clear = function () { videoShare.readyFile = null; updateVideoBtn(); };
+    var fallback = function () {
+      if (downloadBlob(file, file.name)) toast('공유 대신 영상 파일로 저장했어요');
+      else toast('공유를 지원하지 않아요');
+      clear();
+    };
+    if (!canShareFiles([file])) { fallback(); return; }
+    try {
+      var pr = navigator.share({ files: [file], title: '대신말해' });
+      if (pr && typeof pr.then === 'function') {
+        pr.then(clear, function (err) {
+          if (err && err.name === 'AbortError') { clear(); return; }
+          fallback();
+        });
+      } else clear();
+    } catch (e) { fallback(); }
+  }
+
+  function startVideoRecording(rec) {
+    var text = trim(el.resultText.value);
+    var target = (state.curCtx && state.curCtx.target) || '';
+    var opt = { text: text, target: target, tone: state.curTone };
+    var ac = tcEnsureAc();
+    if (!ac || typeof ac.createMediaStreamDestination !== 'function') {
+      setVideoBusy(false);
+      toast('이 기기에서는 영상 만들기를 지원하지 않아 음성/카드를 따로 보내 주세요');
+      return;
+    }
+    var canvas = el.videoCanvas;
+    var ctx = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+    if (!ctx) {
+      setVideoBusy(false);
+      toast('영상 카드를 만들지 못했어요');
+      return;
+    }
+    tcUnlockAudio();
+    canvas.width = VIDEO_W;
+    canvas.height = VIDEO_H;
+    var done = false;
+
+    function fail(msg) {
+      if (done) return;
+      done = true;
+      showVideoStage(false);
+      setVideoBusy(false);
+      toast(msg || '영상 카드를 만들지 못했어요');
+    }
+
+    tcDecode(rec).then(function (audioBuffer) {
+      if (done) return;
+      if (!audioBuffer || !(audioBuffer.duration > 0)) { fail('AI 성우 음성을 못 읽어 영상 카드를 만들지 못했어요'); return; }
+      var streamDest = null;
+      var src = null;
+      try {
+        streamDest = ac.createMediaStreamDestination();
+        src = ac.createBufferSource();
+        src.buffer = audioBuffer;
+        src.connect(streamDest);
+        src.connect(ac.destination);   // 녹화하면서 사용자도 목소리를 듣는다
+      } catch (e) { src = null; }
+      if (!streamDest || !src) { fail('영상 카드를 만들지 못했어요'); return; }
+
+      drawVideoFrame(ctx, opt, 0);
+      showVideoStage(true);
+
+      var stream = null;
+      var recorder = null;
+      var mime = pickVideoMime();
+      try {
+        stream = canvas.captureStream(24);
+        var at = streamDest.stream.getAudioTracks()[0];
+        if (at) stream.addTrack(at);
+        try {
+          recorder = mime
+            ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2500000, audioBitsPerSecond: 128000 })
+            : new MediaRecorder(stream);
+        } catch (e1) {
+          recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        }
+      } catch (e2) { recorder = null; }
+
+      if (!recorder || typeof recorder.start !== 'function') {
+        try { if (stream) stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); } catch (e) {}
+        fail('이 기기에서는 영상 만들기를 지원하지 않아 음성/카드를 따로 보내 주세요');
+        return;
+      }
+
+      var chunks = [];
+      var raf = 0;
+      var tailTimer = 0;
+      var guardTimer = 0;
+      var totalMs = Math.max(600, Math.round(audioBuffer.duration * 1000));
+      var t0 = performance.now();
+
+      function frame() {
+        if (done) return;
+        var p = Math.min(1, (performance.now() - t0) / totalMs);
+        drawVideoFrame(ctx, opt, p);
+        if (!done) raf = requestAnimationFrame(frame);
+      }
+
+      function cleanup() {
+        try { if (raf) cancelAnimationFrame(raf); } catch (e) {}
+        raf = 0;
+        clearTimeout(tailTimer);
+        clearTimeout(guardTimer);
+        try { src.onended = null; } catch (e) {}
+        try { src.disconnect(); } catch (e) {}
+        try { if (stream) stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); } catch (e) {}
+        showVideoStage(false);
+      }
+
+      function finish() {
+        if (done) return;
+        done = true;
+        cleanup();
+        var rawMime = '';
+        try { rawMime = recorder.mimeType || mime || ''; } catch (e) { rawMime = mime || ''; }
+        var isMp4 = /mp4/i.test(rawMime || mime);
+        var fileType = isMp4 ? 'video/mp4' : 'video/webm';
+        var fileName = isMp4 ? SHARE_VIDEO_MP4 : SHARE_VIDEO_WEBM;
+        var blob = null;
+        try { blob = new Blob(chunks, { type: rawMime || fileType }); } catch (e) { blob = null; }
+        if (!blob || !blob.size) {
+          setVideoBusy(false);
+          toast('영상 카드를 만들지 못했어요');
+          return;
+        }
+        var file = null;
+        try { file = new File([blob], fileName, { type: fileType }); } catch (e) { file = null; }
+        if (!file) {
+          if (downloadBlob(blob, fileName)) toast('영상 파일로 저장했어요');
+          else toast('영상 카드를 만들지 못했어요');
+          setVideoBusy(false);
+          return;
+        }
+        videoShare.readyFile = file;
+        setVideoBusy(false);   // 버튼이 '공유하기'로 바뀐다
+        autoShareVideo(file);
+      }
+
+      function stopRecorder() {
+        if (done) return;
+        try {
+          if (recorder.state !== 'inactive') recorder.stop();
+          else finish();
+        } catch (e) { fail('영상 카드를 만들지 못했어요'); }
+      }
+
+      recorder.ondataavailable = function (ev) { if (ev && ev.data && ev.data.size) chunks.push(ev.data); };
+      recorder.onerror = function () { fail('영상 카드를 만들지 못했어요'); };
+      recorder.onstop = finish;
+      try {
+        try { recorder.start(250); } catch (e1) { recorder.start(); }
+      } catch (e2) { fail('영상 카드를 만들지 못했어요'); return; }
+      try {
+        src.onended = function () {
+          if (done) return;
+          var wait = Math.max(220, 600 - (performance.now() - t0));
+          tailTimer = setTimeout(stopRecorder, wait);
+        };
+        src.start(0);
+      } catch (e3) { fail('영상 카드를 만들지 못했어요'); return; }
+      raf = requestAnimationFrame(frame);
+      guardTimer = setTimeout(stopRecorder, totalMs + 2500);   // 안전 타이머
+    }, function () {
+      fail('AI 성우 음성을 못 읽어 영상 카드를 만들지 못했어요');
+    });
+  }
+
+  function shareVideo() {
+    if (videoShare.busy) return;
+    if (videoShare.readyFile) { sendPreparedVideo(); return; }
+    var text = trim(el.resultText.value);
+    if (!text) { toast('보낼 문장이 없어요'); return; }
+    if (!getTcKey() || isDeviceVoice()) {
+      toast('AI 성우 목소리를 선택하면 영상 카드로 만들 수 있어요');
+      return;
+    }
+    if (!videoSupport()) {
+      toast('이 기기에서는 영상 만들기를 지원하지 않아 음성/카드를 따로 보내 주세요');
+      return;
+    }
+    if (state.speaking || state.ttsLoading) stopSpeaking();
+    var toneKey = state.curTone;
+    var voiceId = tcVoiceIdFor(toneKey, state.voiceSel);
+    var key = tcCacheKey(text, toneKey, voiceId);
+    var rec = tc.cache[key];
+    videoShare.readyFile = null;
+    if (rec && rec.status === 'ready' && rec.arrayBuffer) {
+      setVideoBusy(true);
+      startVideoRecording(rec);   // 캐시된 음성 — 바로 녹화 시작
+      return;
+    }
+    setVideoBusy(true);
+    if (!rec || rec.status !== 'pending') rec = tcFetch(text, toneKey, voiceId);
+    if (!rec || !rec.promise) {
+      setVideoBusy(false);
+      toast('AI 성우 음성을 못 만들어요 · 잠시 후 다시 시도해 주세요');
+      return;
+    }
+    rec.promise.then(function (r) {
+      if (!r || !r.arrayBuffer) { setVideoBusy(false); toast('AI 성우 음성을 못 만들어요 · 잠시 후 다시 시도해 주세요'); return; }
+      startVideoRecording(r);
+    }, function (err) {
+      setVideoBusy(false);
+      var kind = err && err.kind;
+      if (kind === 'credit' || kind === 'quota') toast('타입캐스트 한도에 걸려 영상 카드를 만들지 못했어요');
+      else if (kind === 'auth') toast('타입캐스트 키가 맞지 않아 영상 카드를 만들지 못했어요');
+      else toast('AI 성우 음성을 못 만들어요 · 잠시 후 다시 시도해 주세요');
+    });
+  }
+
+  /* =====================================================================
      9) 이벤트 연결
      ===================================================================== */
   function grabEls() {
@@ -1917,6 +2283,7 @@
       'voiceBox', 'voiceStatus', 'voiceChips',
       'speakBtn', 'speakBtnText', 'regenBtn', 'regenBtnText', 'copyBtn', 'copyBtnText',
       'shareVoiceBtn', 'shareVoiceText', 'shareCardBtn', 'shareCardText',
+      'shareVideoBtn', 'shareVideoText', 'videoStage', 'videoCanvas', 'videoStageText',
       'recentSec', 'recentList', 'recentClear',
       'keySheet', 'keySheetClose', 'keyState', 'keyStateText', 'keyInput', 'keyPeek', 'keySave', 'keyDelete',
       'tcKeyState', 'tcKeyInput', 'tcKeyPeek', 'tcKeySave', 'tcKeyDelete',
@@ -2054,6 +2421,7 @@
       autosize();
       // 문장을 고치면 미리 받아 둔 음성은 무효 — 재생 중이면 멈추고 다음 말하기 때 새로 받는다
       if (state.speaking || state.ttsLoading) stopSpeaking();
+      clearVideoReady();
     });
 
     /* 목소리 칩 (AI 성우 · 기기 음성) */
@@ -2098,6 +2466,7 @@
     /* 카톡·메신저로 보내기 (음성 · 카드) */
     el.shareVoiceBtn.addEventListener('click', shareVoice);
     el.shareCardBtn.addEventListener('click', shareCard);
+    el.shareVideoBtn.addEventListener('click', shareVideo);
 
     /* 최근 문장 */
     el.recentList.addEventListener('click', function (ev) {
