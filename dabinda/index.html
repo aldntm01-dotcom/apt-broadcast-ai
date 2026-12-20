@@ -55,10 +55,10 @@
   .key-btn.is-auth{background:#0C2A1A;border-color:var(--green);color:#8CF29C}
 
   /* ---------- layout ---------- */
-  .main{display:flex;flex-direction:column;gap:9px;padding:10px 12px calc(14px + env(safe-area-inset-bottom))}
+  .main{display:flex;flex-direction:column;gap:7px;padding:9px 12px calc(12px + env(safe-area-inset-bottom))}
 
   /* ---------- camera stage ---------- */
-  .cam-card{position:relative;height:clamp(150px,22vh,220px);border-radius:18px;overflow:hidden;background:#0B0F18;border:2px solid var(--line);transition:border-color .2s, box-shadow .2s}
+  .cam-card{position:relative;height:clamp(140px,18vh,220px);border-radius:18px;overflow:hidden;background:#0B0F18;border:2px solid var(--line);transition:border-color .2s, box-shadow .2s}
   .cam-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;display:block}
   .cam-state{position:absolute;left:8px;bottom:8px;max-width:58%;font-size:12.5px;font-weight:800;padding:4px 9px;border-radius:999px;background:rgba(0,0,0,.78);color:#E9EEF7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .cam-photo-btn{z-index:2;position:absolute;right:8px;top:8px;min-height:42px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;background:rgba(0,0,0,.80);border:2px solid #FFFFFF;color:#fff;font-size:13.5px;font-weight:900;cursor:pointer;white-space:nowrap}
@@ -74,7 +74,7 @@
 
   /* ---------- huge buttons ---------- */
   .big-grid{display:flex;flex-direction:column;gap:10px}
-  .big-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:92px;padding:8px 12px;border:0;border-radius:20px;font-size:28px;font-weight:900;letter-spacing:-.035em;line-height:1.15;transition:.12s;white-space:nowrap}
+  .big-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:86px;padding:8px 12px;border:0;border-radius:20px;font-size:28px;font-weight:900;letter-spacing:-.035em;line-height:1.15;transition:.12s;white-space:nowrap}
   .big-btn .big-ico{font-size:30px;line-height:1}
   .big-btn--walk{background:var(--amber);color:var(--amber-ink);box-shadow:0 8px 22px rgba(255,214,10,.20)}
   .big-btn--read{background:var(--cyan);color:var(--cyan-ink);box-shadow:0 8px 22px rgba(34,225,255,.16)}
@@ -85,7 +85,7 @@
 
   /* ---------- secondary actions ---------- */
   .sec-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .sec-btn{display:flex;align-items:center;justify-content:center;gap:5px;min-height:58px;padding:4px 6px;border-radius:16px;border:2px solid #55627A;background:var(--panel-2);color:#fff;font-size:17.5px;font-weight:900;letter-spacing:-.03em;white-space:nowrap}
+  .sec-btn{display:flex;align-items:center;justify-content:center;gap:5px;min-height:54px;padding:4px 6px;border-radius:16px;border:2px solid #55627A;background:var(--panel-2);color:#fff;font-size:17.5px;font-weight:900;letter-spacing:-.03em;white-space:nowrap}
   .sec-btn:active{transform:scale(.97)}
   .sec-btn--auto.is-on{background:var(--green);color:var(--green-ink);border-color:var(--green)}
   .sec-btn--ask{background:#2A1F47;border-color:var(--purple);color:#F1E6FF}
@@ -94,7 +94,7 @@
 
   /* ---------- voice toggle ---------- */
   .voice-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .vbtn{min-height:46px;padding:4px 4px;border-radius:14px;border:2px solid var(--line-2);background:#0F141E;color:#C6D0DF;font-size:15px;font-weight:900;letter-spacing:-.035em;white-space:nowrap}
+  .vbtn{min-height:42px;padding:4px 4px;border-radius:14px;border:2px solid var(--line-2);background:#0F141E;color:#C6D0DF;font-size:15px;font-weight:900;letter-spacing:-.035em;white-space:nowrap}
   .vbtn.is-on{background:#FFFFFF;color:var(--bg);border-color:#fff}
   .vbtn:active{transform:scale(.97)}
 
@@ -167,6 +167,37 @@
   .ask-chip{min-height:42px;padding:0 12px;border-radius:999px;border:2px solid var(--purple);background:#1C1630;color:#F1E6FF;font-size:14.5px;font-weight:800;white-space:nowrap}
   .ask-chip:active{transform:scale(.96)}
 
+  /* ---------- voice command toggle ---------- */
+  .vcmd-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:42px;padding:4px 8px;border-radius:14px;border:2px solid var(--purple);background:#1C1630;color:#F1E6FF;font-size:16px;font-weight:900;letter-spacing:-.03em;white-space:nowrap}
+  .vcmd-btn .state-pill{background:rgba(255,255,255,.18)}
+  .vcmd-btn[data-state="listening"]{border-color:var(--green);box-shadow:0 0 0 2px rgba(50,215,75,.28)}
+  .vcmd-btn[data-state="listening"] .state-pill{background:var(--green);color:var(--green-ink)}
+  .vcmd-btn[data-state="paused"]{border-color:var(--amber)}
+  .vcmd-btn[data-state="off"],.vcmd-btn[data-state="unsupported"]{background:#0F141E;border-color:var(--line-2);color:#C6D0DF}
+  .vcmd-btn:active{transform:scale(.98)}
+
+  /* ---------- first-tap overlay (iOS 음성 잠금 해제) ---------- */
+  .tap-overlay{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(5,7,12,.95);cursor:pointer;text-align:center}
+  .tap-in{display:flex;flex-direction:column;align-items:center;gap:14px;max-width:360px}
+  .tap-icon{font-size:78px;line-height:1;animation:tapbob 1.2s ease-in-out infinite}
+  @keyframes tapbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+  .tap-title{font-size:34px;font-weight:900;letter-spacing:-.04em;line-height:1.2;color:#fff}
+  .tap-sub{font-size:16px;font-weight:700;color:var(--ink-2);line-height:1.45}
+
+  /* ---------- voice onboarding overlay ---------- */
+  .ob-overlay{position:fixed;inset:0;z-index:75;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(5,7,12,.96)}
+  .ob-panel{width:100%;max-width:430px;max-height:94vh;overflow-y:auto;display:flex;flex-direction:column;gap:11px;padding:18px 14px calc(16px + env(safe-area-inset-bottom));border-radius:24px;border:2px solid var(--purple);background:var(--panel);box-shadow:0 20px 60px rgba(0,0,0,.6);text-align:center}
+  .ob-step{font-size:15px;font-weight:900;color:var(--cyan);letter-spacing:-.01em}
+  .ob-question{font-size:24px;font-weight:900;letter-spacing:-.03em;line-height:1.34;color:#fff;word-break:keep-all}
+  .ob-status{min-height:24px;font-size:16.5px;font-weight:900;color:var(--amber);line-height:1.35}
+  .ob-choices{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .ob-choice{min-height:58px;padding:6px 8px;border-radius:14px;border:2px solid #55627A;background:var(--panel-2);color:#fff;font-size:16.5px;font-weight:900;letter-spacing:-.03em;line-height:1.25;word-break:keep-all}
+  .ob-choice:active{transform:scale(.97)}
+  .ob-choices.is-fallback .ob-choice{border-color:var(--amber);box-shadow:0 0 0 2px rgba(255,214,10,.25)}
+  .ob-skip{min-height:50px;border-radius:14px;border:2px solid #55627A;background:#0F141E;color:#C6D0DF;font-size:17px;font-weight:800}
+  .ob-skip:active{transform:scale(.97)}
+  .voice-reset-sec{border-top:1px solid #263145;padding-top:12px;display:flex;flex-direction:column;gap:8px}
+
   /* ---------- toast ---------- */
   .toast{position:fixed;left:50%;top:calc(68px + env(safe-area-inset-top));transform:translate(-50%,-12px);max-width:92vw;padding:10px 16px;border-radius:999px;background:#FFFFFF;color:var(--bg);font-size:14.5px;font-weight:900;opacity:0;pointer-events:none;transition:.2s;z-index:90;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 10px 30px rgba(0,0,0,.5)}
   .toast.is-on{opacity:1;transform:translate(-50%,0)}</style>
@@ -229,6 +260,11 @@
       <button id="voiceAi" class="vbtn" type="button" data-voice="ai" aria-pressed="false">AI 성우 (타입캐스트)</button>
     </div>
 
+    <!-- 음성 명령 토글 -->
+    <button id="vcmdBtn" class="vcmd-btn" type="button" aria-pressed="true" data-state="ready" aria-label="음성 명령 켜기/끄기">
+      <span aria-hidden="true">🎙</span> 음성 명령 <span id="vcmdState" class="state-pill">켜짐</span>
+    </button>
+
     <!-- 결과 -->
     <section class="result-card" id="resultCard" aria-label="안내 결과">
       <div class="res-head">
@@ -243,6 +279,26 @@
       </div>
     </section>
   </main>
+</div>
+
+<!-- 첫 탭: iOS 사파리 음성 잠금 해제 + 음성 안내 시작 -->
+<div id="tapOverlay" class="tap-overlay" role="button" tabindex="0" aria-label="화면을 눌러 음성 안내 시작">
+  <div class="tap-in">
+    <div class="tap-icon" aria-hidden="true">👆</div>
+    <div class="tap-title">화면을 눌러<br>음성 안내 시작</div>
+    <div class="tap-sub">한 번만 누르면 말로 안내해 드려요</div>
+  </div>
+</div>
+
+<!-- 음성 온보딩 (처음 시작할 때 소리로 묻고 옵션 채우기) -->
+<div id="onboardOverlay" class="ob-overlay" hidden>
+  <div class="ob-panel" role="dialog" aria-modal="true" aria-label="음성 설정">
+    <div class="ob-step" id="obStep">1 / 3 · 보폭</div>
+    <div class="ob-question" id="obQuestion"></div>
+    <div class="ob-status" id="obStatus" role="status" aria-live="assertive"></div>
+    <div class="ob-choices" id="obChoices"></div>
+    <button id="obSkip" class="ob-skip" type="button">건너뛰기</button>
+  </div>
 </div>
 
 <!-- API 키 · 보폭 설정 시트 -->
@@ -290,6 +346,11 @@
           <button id="tcKeyDelete" class="btn-outline" type="button">삭제</button>
         </div>
         <div class="guide"><b>키 받는 곳</b> · typecast.ai 로그인 → 개발자(API) 메뉴 → API 키 복사 → 위 칸에 붙여넣고 [저장]</div>
+      </div>
+
+      <div class="voice-reset-sec">
+        <button id="voiceOnboardBtn" class="btn-outline" type="button">🎙 음성 설정 다시 하기</button>
+        <p class="key-note">소리로 보폭·목소리·시작 모드를 다시 맞춰요. 화면 버튼으로 골라도 돼요.</p>
       </div>
 
       <div class="stride-sec" id="strideSec">
@@ -353,7 +414,9 @@
     key: 'dabinda.geminiKey.v1',            // 이 앱의 Gemini 키
     tcKey: 'dabinda.typecastKey.v1',        // 이 앱의 타입캐스트 키
     voice: 'dabinda.voice.v1',              // 'device' | 'ai'
-    stride: 'dabinda.strideCm.v1'           // 내 보폭(cm)
+    stride: 'dabinda.strideCm.v1',          // 내 보폭(cm)
+    onboarded: 'dabinda.onboarded.v1',      // 음성 온보딩 완료 ('1')
+    voiceCmd: 'dabinda.voiceCmd.v1'         // 상시 음성 명령 켜짐/꺼짐 ('1' | '0')
   };
   /* 같은 오리진의 다른 앱 키를 자동 계승 (앞에서부터 먼저 있는 것) */
   var GEMINI_INHERIT = [
@@ -428,6 +491,8 @@
   var speechUnlocked = false;
   var toastTimer = null, hintTimer = null;
   var recog = null, listening = false;
+  var voiceCmd = { on: true, active: false, recog: null, restartTimer: null };
+  var ob = { active: false, step: 0, fails: 0, recog: null, listening: false };
 
   function toast(msg) {
     var t = el.toast;
@@ -1130,6 +1195,17 @@
     if (state.hasResult && el.resMeta && !el.resMode.classList.contains('is-busy')) {
       el.resMeta.textContent = speech.speaking ? '🔊 말하는 중…' : state.lastMeta;
     }
+    /* 발화 중에는 음성 명령 마이크를 잠시 멈추고(에코 방지) 끝나면 자동 재개 */
+    if (el.vcmdBtn) {
+      if (speech.speaking) {
+        if (voiceCmd.restartTimer) { clearTimeout(voiceCmd.restartTimer); voiceCmd.restartTimer = null; }
+        if (voiceCmd.active || voiceCmd.recog) vcStop();
+        vcUpdateUI();
+      } else {
+        vcUpdateUI();
+        vcScheduleRestart(260);
+      }
+    }
   }
 
   function finishSpeech(token) {
@@ -1390,6 +1466,7 @@
   function hasSR() { return typeof SR === 'function'; }
 
   function openAskSheet(autoListen) {
+    if (voiceCmd.active || voiceCmd.recog) vcStop();
     el.askSheet.hidden = false;
     el.askInput.value = '';
     el.askListen.hidden = true;
@@ -1408,6 +1485,7 @@
     listening = false;
     el.askListen.hidden = true;
     el.askSheet.hidden = true;
+    vcScheduleRestart(300);
   }
 
   function startListening() {
@@ -1457,6 +1535,538 @@
   }
 
   /* =====================================================================
+     10-b) 첫 탭 음성 잠금 해제 · 음성 온보딩 · 상시 음성 명령
+     ===================================================================== */
+  var STRIDE_KO_WORDS = [
+    ['오십오', 55], ['육십오', 65], ['칠십오', 75], ['예순다섯', 65], ['일흔다섯', 75],
+    ['오십', 55], ['육십', 60], ['칠십', 70], ['예순', 60], ['일흔', 70], ['팔십', 80], ['여든', 80],
+    ['보통', 65]
+  ];
+
+  function compactText(v) {
+    return String(v === null || v === undefined ? '' : v).replace(/[\s.,!?~…·'"“”‘’]/g, '');
+  }
+
+  function parseStrideCm(raw) {
+    var s = compactText(raw);
+    if (!s) return 0;
+    var m = s.match(/(55|60|65|70|75|80)/);
+    if (m) return parseInt(m[1], 10);
+    for (var i = 0; i < STRIDE_KO_WORDS.length; i++) {
+      if (s.indexOf(STRIDE_KO_WORDS[i][0]) !== -1) return STRIDE_KO_WORDS[i][1];
+    }
+    return 0;
+  }
+
+  function parseVoiceChoice(raw) {
+    var s = compactText(raw).toLowerCase();
+    if (!s) return '';
+    if (/성우|에이아이|타입캐스트|typecast|자연스러운|(^|[^a-z])ai([^a-z]|$)|ai성우/.test(s)) return 'ai';
+    if (/기기|기본|빠른|device/.test(s)) return 'device';
+    return '';
+  }
+
+  function parseStartMode(raw) {
+    var s = compactText(raw);
+    if (!s) return '';
+    if (/대기|수동|아니|싫|나중|꺼|끄|멈춰|그만|안할|안켜/.test(s)) return 'wait';
+    if (/자동|켜|시작|네|응|예|좋아|해줘/.test(s)) return 'auto';
+    return '';
+  }
+
+  /* 실행 중 음성 명령 분류 — 부분 일치/자연어 허용, 긴 자유 질문은 ask */
+  function commandKind(raw) {
+    var text = trim(raw);
+    var s = compactText(text);
+    var low = s.toLowerCase();
+    if (!s) return null;
+
+    /* 보폭 변경: "보폭 70", "보폭 칠십" */
+    if (/보폭/.test(s)) {
+      var cm = parseStrideCm(s);
+      if (cm) return { type: 'stride', cm: cm };
+    }
+    /* 목소리 변경: "기기 음성", "AI 성우" */
+    if (s.length <= 16) {
+      if (/기기음성|기본음성|빠른음성|기기목소리|기기로/.test(s)
+        || (/기기|기본|빠른/.test(s) && /음성|목소리/.test(s) && /바꿔|변경|해줘|해|으로|로|켜/.test(s))) {
+        return { type: 'voice', voice: 'device' };
+      }
+      if (/ai성우|에이아이성우|성우로|성우음성|성우로바꿔|성우로해|타입캐스트|성우/.test(low)) {
+        return { type: 'voice', voice: 'ai' };
+      }
+    }
+    /* 자동 안내 끄기 */
+    if (/자동/.test(s) && /꺼|끄|중지|정지|멈춰|오프|off|그만/.test(low)) return { type: 'autoOff' };
+    if (s === '그만' || s === '그만해' || s === '그만해줘') return { type: 'autoOff' };
+    /* 자동 안내 켜기 */
+    if (/자동안내켜|자동켜|자동시작|자동안내시작|계속알려|계속안내/.test(s)) return { type: 'autoOn' };
+    if (/자동/.test(s) && /켜|시작|온|on/.test(low)) return { type: 'autoOn' };
+    /* 멈추기 */
+    if (/멈춰|멈춰줘|조용|조용히|스톱|정지|stop/.test(low)) return { type: 'stop' };
+    /* 다시 듣기 */
+    if (/다시|뭐라고|한번더|다시들려|다시듣기|한번만더/.test(s)) return { type: 'replay' };
+
+    /* 자유 질문 vs 짧은 메뉴 명령 */
+    var question = /(무슨|뭐|무엇|언제|얼마|몇|왜|어때|어떠|어떻|색깔|색이|유통기한|이름이|가격|맞아|맞나|있어|있나|인가|인지|할까|될까|일까)/.test(text)
+      || /[?？]/.test(text)
+      || (s.length >= 5 && /(야|까|나|죠|요)$/.test(s));
+    var longTalk = s.length >= 12;
+    if (!question && !longTalk) {
+      if (/주변|길안내|앞에|장애물|어디/.test(s)) return { type: 'walk' };
+      if (/글자|읽어|물건|약|메뉴|간판/.test(s)) return { type: 'read' };
+    }
+    if (question || longTalk || s.length >= 5) return { type: 'ask', text: text };
+    if (/주변|길안내|앞에|장애물|어디/.test(s)) return { type: 'walk' };
+    if (/글자|읽어|물건|약|메뉴|간판/.test(s)) return { type: 'read' };
+    return null;
+  }
+
+  function handleVoiceCommand(raw) {
+    var text = trim(raw);
+    if (!text) return;
+    var cmd = commandKind(text);
+    if (!cmd) return;
+    unlockSpeech();
+    tcUnlockAudio();
+    if (cmd.type === 'stride') {
+      stopSpeaking();
+      setStride(cmd.cm);
+      speakText('보폭 ' + cmd.cm + '센티미터로 바꿨어요.', { deviceOnly: true });
+      return;
+    }
+    if (cmd.type === 'voice') { applyVoiceByCommand(cmd.voice); return; }
+    if (cmd.type === 'autoOn') {
+      if (auto.on) { toast('자동 안내가 이미 켜져 있어요'); return; }
+      setAuto(true);
+      return;
+    }
+    if (cmd.type === 'autoOff') {
+      if (auto.on) setAuto(false);
+      stopSpeaking();
+      toast('자동 안내를 껐어요');
+      return;
+    }
+    if (cmd.type === 'stop') {
+      if (auto.on) setAuto(false);
+      stopSpeaking();
+      toast('멈췄어요');
+      return;
+    }
+    if (cmd.type === 'replay') {
+      if (!state.lastText) { toast('다시 들려줄 안내가 아직 없어요'); return; }
+      replay();
+      return;
+    }
+    if (cmd.type === 'walk') { toast('🧭 주변·길 안내를 시작해요'); runAnalysis('walk'); return; }
+    if (cmd.type === 'read') { toast('📖 글자·물건 읽기를 시작해요'); runAnalysis('read'); return; }
+    if (cmd.type === 'ask') { toast('🎤 질문을 보내요'); runAnalysis('ask', { question: cmd.text }); return; }
+  }
+
+  function applyVoiceByCommand(v) {
+    stopSpeaking();
+    if (v === 'ai' && !getTcKey()) {
+      state.voice = 'device';
+      lsSet(LS.voice, 'device');
+      updateVoiceUI();
+      toast('타입캐스트 키가 아직 없어 기기 음성으로 안내해요');
+      speakText('AI 성우 키가 아직 없어 기기 음성으로 안내할게요.', { deviceOnly: true });
+      return;
+    }
+    state.voice = (v === 'ai') ? 'ai' : 'device';
+    lsSet(LS.voice, state.voice);
+    updateVoiceUI();
+    if (state.voice === 'ai') tcUnlockAudio();
+    toast(state.voice === 'ai' ? 'AI 성우 목소리로 바꿨어요' : '기기 음성으로 바꿨어요');
+    speakText(state.voice === 'ai' ? 'AI 성우 목소리로 바꿨어요.' : '기기 음성으로 바꿨어요.', {});
+  }
+
+  /* ---------- 상시 음성 명령 리스너 ---------- */
+  function vcStateName() {
+    if (!hasSR()) return 'unsupported';
+    if (!voiceCmd.on) return 'off';
+    if (speech.speaking) return 'paused';
+    if (ob.active || (el.tapOverlay && !el.tapOverlay.hidden)) return 'ready';
+    if (voiceCmd.active) return 'listening';
+    return 'idle';
+  }
+
+  function vcUpdateUI() {
+    if (!el.vcmdBtn) return;
+    var st = vcStateName();
+    el.vcmdBtn.dataset.state = st;
+    el.vcmdBtn.classList.toggle('is-on', st !== 'off' && st !== 'unsupported');
+    el.vcmdBtn.setAttribute('aria-pressed', (voiceCmd.on && hasSR()) ? 'true' : 'false');
+    var label = '켜짐';
+    if (st === 'unsupported') label = '지원 안 됨';
+    else if (st === 'off') label = '꺼짐';
+    else if (st === 'listening') label = '듣는 중';
+    else if (st === 'paused') label = '말하는 중';
+    else if (st === 'ready') label = '켜짐';
+    else label = voiceCmd.on ? '켜짐' : '꺼짐';
+    el.vcmdState.textContent = label;
+    el.vcmdBtn.setAttribute('aria-label', '음성 명령 ' + label + ' · 눌러서 켜기/끄기');
+  }
+
+  function vcStart() {
+    if (!hasSR() || !voiceCmd.on) return false;
+    if (!speechUnlocked) return false;
+    if (el.tapOverlay && !el.tapOverlay.hidden) return false;
+    if (ob.active) return false;
+    if (!el.askSheet.hidden) return false;
+    if (speech.speaking || speech.pending) return false;
+    if (voiceCmd.active && voiceCmd.recog) return true;
+    if (voiceCmd.restartTimer) { clearTimeout(voiceCmd.restartTimer); voiceCmd.restartTimer = null; }
+    try {
+      var r = new SR();
+      r.lang = 'ko-KR';
+      r.interimResults = false;
+      r.continuous = true;
+      r.maxAlternatives = 1;
+      r.onstart = function () { voiceCmd.active = true; vcUpdateUI(); };
+      r.onresult = function (e) {
+        var t = '';
+        try {
+          var res = e.results;
+          var start = (typeof e.resultIndex === 'number') ? e.resultIndex : 0;
+          for (var i = start; i < res.length; i++) {
+            var item = res[i];
+            if (item && item.isFinal === false) continue;
+            if (item && item[0] && item[0].transcript) t += String(item[0].transcript);
+          }
+          if (!t && res && res[0] && res[0][0]) t = String(res[0][0].transcript || '');
+        } catch (err) { t = ''; }
+        t = trim(t);
+        if (t) handleVoiceCommand(t);
+      };
+      r.onerror = function (e) {
+        var code = e && e.error;
+        voiceCmd.active = false;
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+          voiceCmd.on = false;
+          lsSet(LS.voiceCmd, '0');
+          toast('마이크 권한이 없어 음성 명령을 껐어요');
+        }
+        vcUpdateUI();
+      };
+      r.onend = function () {
+        if (voiceCmd.recog === r) { voiceCmd.recog = null; voiceCmd.active = false; }
+        vcUpdateUI();
+        if (voiceCmd.on && !speech.speaking) vcScheduleRestart(220);
+      };
+      voiceCmd.recog = r;
+      voiceCmd.active = true;
+      r.start();
+      vcUpdateUI();
+      return true;
+    } catch (e) {
+      voiceCmd.active = false;
+      voiceCmd.recog = null;
+      vcUpdateUI();
+      return false;
+    }
+  }
+
+  function vcStop() {
+    if (voiceCmd.restartTimer) { clearTimeout(voiceCmd.restartTimer); voiceCmd.restartTimer = null; }
+    var r = voiceCmd.recog;
+    voiceCmd.recog = null;
+    voiceCmd.active = false;
+    if (r) {
+      try { if (typeof r.abort === 'function') r.abort(); else if (typeof r.stop === 'function') r.stop(); } catch (e) {}
+    }
+    vcUpdateUI();
+  }
+
+  function vcScheduleRestart(delay) {
+    if (voiceCmd.restartTimer) { clearTimeout(voiceCmd.restartTimer); voiceCmd.restartTimer = null; }
+    if (!hasSR() || !voiceCmd.on) return;
+    voiceCmd.restartTimer = setTimeout(function () {
+      voiceCmd.restartTimer = null;
+      vcStart();
+    }, (delay == null ? 220 : delay));
+  }
+
+  function toggleVoiceCmd() {
+    if (!hasSR()) {
+      toast('이 브라우저에서는 음성 명령을 쓸 수 없어요');
+      vcUpdateUI();
+      return;
+    }
+    if (el.tapOverlay && !el.tapOverlay.hidden) { onFirstTap(); return; }
+    voiceCmd.on = !voiceCmd.on;
+    lsSet(LS.voiceCmd, voiceCmd.on ? '1' : '0');
+    if (voiceCmd.on) {
+      unlockSpeech();
+      tcUnlockAudio();
+      vcStart();
+      toast('음성 명령을 켰어요');
+    } else {
+      vcStop();
+      toast('음성 명령을 껐어요');
+    }
+    vcUpdateUI();
+  }
+
+  /* ---------- 첫 탭 오버레이 ---------- */
+  function onFirstTap() {
+    if (!el.tapOverlay || el.tapOverlay.hidden) return;
+    el.tapOverlay.hidden = true;
+    unlockSpeech();
+    tcUnlockAudio();
+    speechUnlocked = true;
+    if (lsGet(LS.onboarded) !== '1') openOnboarding();
+    else {
+      vcUpdateUI();
+      if (voiceCmd.on) vcStart();
+    }
+  }
+
+  /* ---------- 음성 온보딩 ---------- */
+  var OB_STEPS = [
+    { kind: 'stride', label: '보폭',
+      q: '다빈다를 시작합니다. 걸으실 때 보폭을 55, 60, 65, 70, 75, 80 중에서 말씀해 주세요. 잘 모르시면 보통이라고 말씀하세요.',
+      choices: [['55cm', '55'], ['60cm', '60'], ['65cm 보통', '65'], ['70cm', '70'], ['75cm', '75'], ['80cm', '80']] },
+    { kind: 'voice', label: '목소리',
+      q: '안내 목소리는 빠른 기기 음성으로 할까요, 자연스러운 AI 성우로 할까요?',
+      choices: [['기기 음성 (빠름)', 'device'], ['AI 성우 (타입캐스트)', 'ai']] },
+    { kind: 'start', label: '시작 모드',
+      q: '설정이 끝났어요. 바로 자동 안내를 켤까요, 아니면 대기할까요?',
+      choices: [['자동 안내 켜기', 'auto'], ['대기하기', 'wait']] }
+  ];
+
+  function obSetStatus(msg) { if (el.obStatus) el.obStatus.textContent = msg || ''; }
+
+  function stopObRecog() {
+    var r = ob.recog;
+    ob.recog = null;
+    ob.listening = false;
+    if (r) {
+      try { if (typeof r.abort === 'function') r.abort(); else if (typeof r.stop === 'function') r.stop(); } catch (e) {}
+    }
+  }
+
+  function obRenderStep() {
+    var step = OB_STEPS[ob.step - 1];
+    if (!step) return;
+    el.obStep.textContent = ob.step + ' / ' + OB_STEPS.length + ' · ' + step.label;
+    el.obQuestion.textContent = step.q;
+    obSetStatus('');
+    el.obChoices.classList.remove('is-fallback');
+    el.obChoices.innerHTML = '';
+    for (var i = 0; i < step.choices.length; i++) {
+      (function (pair) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ob-choice';
+        b.setAttribute('data-value', pair[1]);
+        b.textContent = pair[0];
+        b.addEventListener('click', function () { obChoose(pair[1]); });
+        el.obChoices.appendChild(b);
+      })(step.choices[i]);
+    }
+  }
+
+  function obSpeak(text, after) {
+    var myStep = ob.step;
+    stopObRecog();
+    stopSpeaking();
+    speakText(text, { deviceOnly: true }).then(function (done) {
+      if (!ob.active || ob.step !== myStep) return;
+      if (done === false) return;
+      if (after) after();
+    });
+  }
+
+  function obFallback() {
+    obSetStatus('화면에서 직접 선택해 주세요.');
+    el.obChoices.classList.add('is-fallback');
+    toast('화면에서 직접 선택해 주세요');
+    obSpeak('화면에서 직접 선택해 주세요.', null);
+  }
+
+  function obFail() {
+    if (!ob.active) return;
+    ob.fails++;
+    if (ob.fails >= 2) { obFallback(); return; }
+    obSetStatus('못 들었어요. 다시 한 번 말씀해 주세요.');
+    obSpeak('다시 한 번 말씀해 주세요.', obListen);
+  }
+
+  function obListen() {
+    if (!ob.active) return;
+    if (!hasSR()) { obFallback(); return; }
+    stopObRecog();
+    var myStep = ob.step;
+    try {
+      var r = new SR();
+      r.lang = 'ko-KR';
+      r.interimResults = false;
+      r.continuous = false;
+      r.maxAlternatives = 1;
+      r.onstart = function () {
+        if (!ob.active || ob.step !== myStep) return;
+        obSetStatus('🎙 듣는 중… 말씀하세요');
+      };
+      r.onresult = function (e) {
+        var t = '';
+        try { t = trim(e.results[0][0].transcript); } catch (err) { t = ''; }
+        if (ob.recog === r) { ob.recog = null; ob.listening = false; }
+        if (!ob.active || ob.step !== myStep) return;
+        obHandleAnswer(t);
+      };
+      r.onerror = function (e) {
+        var code = e && e.error;
+        if (ob.recog === r) { ob.recog = null; ob.listening = false; }
+        if (!ob.active || ob.step !== myStep) return;
+        if (code === 'aborted') return;
+        if (code === 'not-allowed' || code === 'service-not-allowed') { obFallback(); return; }
+        obFail();
+      };
+      r.onend = function () {
+        if (ob.recog === r) { ob.recog = null; ob.listening = false; }
+      };
+      ob.recog = r;
+      ob.listening = true;
+      r.start();
+      obSetStatus('🎙 듣는 중… 말씀하세요');
+    } catch (e) {
+      obFallback();
+    }
+  }
+
+  function obHandleAnswer(raw) {
+    var text = trim(raw);
+    var step = OB_STEPS[ob.step - 1];
+    if (!step) return;
+    if (step.kind === 'stride') {
+      var cm = parseStrideCm(text);
+      if (cm) { obConfirmStride(cm); return; }
+    } else if (step.kind === 'voice') {
+      var v = parseVoiceChoice(text);
+      if (v) { obConfirmVoice(v); return; }
+    } else if (step.kind === 'start') {
+      var m = parseStartMode(text);
+      if (m) { finishOnboarding(m); return; }
+    }
+    obFail();
+  }
+
+  function obConfirmStride(cm) {
+    setStride(cm);
+    obSpeak('보폭 ' + cm + '센티미터로 맞췄어요.', function () {
+      if (ob.step === 1) obGotoStep(2);
+    });
+  }
+
+  function obConfirmVoice(v) {
+    var line = '';
+    if (v === 'ai' && !getTcKey()) {
+      state.voice = 'device';
+      lsSet(LS.voice, 'device');
+      updateVoiceUI();
+      line = 'AI 성우 키가 아직 없어 기기 음성으로 시작할게요.';
+    } else {
+      state.voice = (v === 'ai') ? 'ai' : 'device';
+      lsSet(LS.voice, state.voice);
+      updateVoiceUI();
+      if (state.voice === 'ai') tcUnlockAudio();
+      line = (state.voice === 'ai') ? 'AI 성우 목소리로 맞췄어요.' : '기기 음성으로 맞췄어요.';
+    }
+    obSpeak(line, function () {
+      if (ob.step === 2) obGotoStep(3);
+    });
+  }
+
+  function obGotoStep(n) {
+    if (!ob.active) return;
+    if (n > OB_STEPS.length) { finishOnboarding('wait'); return; }
+    ob.step = n;
+    ob.fails = 0;
+    obRenderStep();
+    var myStep = n;
+    obSpeak(OB_STEPS[n - 1].q, function () {
+      if (!ob.active || ob.step !== myStep) return;
+      if (!hasSR()) obFallback();
+      else obListen();
+    });
+  }
+
+  function obChoose(value) {
+    var step = OB_STEPS[ob.step - 1];
+    if (!step || !ob.active) return;
+    stopObRecog();
+    if (step.kind === 'stride') {
+      var cm = parseInt(value, 10);
+      if (STRIDE_OPTIONS.indexOf(cm) !== -1) obConfirmStride(cm);
+    } else if (step.kind === 'voice') {
+      obConfirmVoice(value === 'ai' ? 'ai' : 'device');
+    } else if (step.kind === 'start') {
+      finishOnboarding(value === 'auto' ? 'auto' : 'wait');
+    }
+  }
+
+  function finishOnboarding(mode) {
+    if (!ob.active) return;
+    stopObRecog();
+    ob.active = false;
+    ob.step = 0;
+    ob.fails = 0;
+    lsSet(LS.onboarded, '1');
+    el.onboardOverlay.hidden = true;
+    el.obChoices.innerHTML = '';
+    el.obChoices.classList.remove('is-fallback');
+    obSetStatus('');
+    stopSpeaking();
+    toast('음성 설정을 마쳤어요');
+    vcUpdateUI();
+    if (mode === 'auto') {
+      setAuto(true);
+      vcScheduleRestart(320);
+    } else {
+      speakText('대기할게요. 필요할 때 말로 불러 주세요.', { deviceOnly: true }).then(function () {
+        vcScheduleRestart(320);
+      });
+    }
+  }
+
+  function openOnboarding() {
+    if (!el.keySheet.hidden) el.keySheet.hidden = true;
+    if (!el.askSheet.hidden) closeAskSheet();
+    if (el.tapOverlay && !el.tapOverlay.hidden) el.tapOverlay.hidden = true;
+    if (voiceCmd.active || voiceCmd.recog) vcStop();
+    stopSpeaking();
+    ob.active = true;
+    ob.step = 1;
+    ob.fails = 0;
+    el.onboardOverlay.hidden = false;
+    obRenderStep();
+    var myStep = 1;
+    obSpeak(OB_STEPS[0].q, function () {
+      if (!ob.active || ob.step !== myStep) return;
+      if (!hasSR()) obFallback();
+      else obListen();
+    });
+    vcUpdateUI();
+  }
+
+  function skipOnboarding() {
+    if (!ob.active) return;
+    stopObRecog();
+    ob.active = false;
+    ob.step = 0;
+    lsSet(LS.onboarded, '1');
+    el.onboardOverlay.hidden = true;
+    el.obChoices.innerHTML = '';
+    el.obChoices.classList.remove('is-fallback');
+    obSetStatus('');
+    stopSpeaking();
+    toast('건너뛰었어요 · 설정에서 음성 설정을 다시 할 수 있어요');
+    vcUpdateUI();
+    vcScheduleRestart(320);
+  }
+
+  /* =====================================================================
      11) 초기화 · 이벤트 연결
      ===================================================================== */
   function cacheEls() {
@@ -1465,7 +2075,8 @@
      'voiceDevice', 'voiceAi', 'resultCard', 'resMode', 'resMeta', 'resultText', 'resHint', 'replayBtn', 'stopBtn',
      'keySheet', 'keySheetBackdrop', 'keySheetClose', 'keyState', 'keyStateText', 'keyInput', 'keyPeek', 'keySave', 'keyDelete',
      'tcKeyState', 'tcKeyInput', 'tcKeyPeek', 'tcKeySave', 'tcKeyDelete', 'strideSec', 'strideState', 'strideChips', 'strideExample',
-     'askSheet', 'askBackdrop', 'askClose', 'askListen', 'askNote', 'askInput', 'askSend', 'askCancel', 'toast', 'workCanvas'
+     'askSheet', 'askBackdrop', 'askClose', 'askListen', 'askNote', 'askInput', 'askSend', 'askCancel', 'toast', 'workCanvas',
+     'vcmdBtn', 'vcmdState', 'tapOverlay', 'onboardOverlay', 'obStep', 'obQuestion', 'obStatus', 'obChoices', 'obSkip', 'voiceOnboardBtn'
     ].forEach(function (id) { el[id] = $(id); });
     el.camVideo = el.cam;
     el.canvas = el.workCanvas;
@@ -1574,10 +2185,19 @@
     el.photoView.addEventListener('click', function () { if (cam.usePhoto) backToCamera(); });
     el.camRetry.addEventListener('click', function () { cam.error = ''; updateCamUI(); startCamera(); });
 
+    el.tapOverlay.addEventListener('click', onFirstTap);
+    el.tapOverlay.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onFirstTap(); }
+    });
+    el.vcmdBtn.addEventListener('click', toggleVoiceCmd);
+    el.obSkip.addEventListener('click', skipOnboarding);
+    el.voiceOnboardBtn.addEventListener('click', function () { openOnboarding(); });
+
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         if (!el.keySheet.hidden) closeKeySheet();
         if (!el.askSheet.hidden) closeAskSheet();
+        if (!el.onboardOverlay.hidden) skipOnboarding();
       }
     });
   }
@@ -1592,7 +2212,10 @@
     updateVoiceUI();
     updateAutoUI();
     restoreResMode();
+    voiceCmd.on = lsGet(LS.voiceCmd) !== '0';
+    el.tapOverlay.hidden = false;
     bindEvents();
+    vcUpdateUI();
     refreshVoices();
     if (window.speechSynthesis) {
       try {
@@ -1608,6 +2231,9 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
+
+  /* 검증용 최소 훅 (화면 동작에는 영향 없음) */
+  window.__dabinda = { handleVoiceCommand: handleVoiceCommand, commandKind: commandKind, parseStrideCm: parseStrideCm, parseVoiceChoice: parseVoiceChoice, parseStartMode: parseStartMode };
 })();
 </script>
 </body>
