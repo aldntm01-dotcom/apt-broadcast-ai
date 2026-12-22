@@ -3922,12 +3922,57 @@
     return String(langCode) + '\u241f' + String(voiceId) + '\u241f' + String(text);
   }
 
-  function tcHttpErr(status, txt) {
-    var msg = '';
+  /* 오류 문구에 API 키 값이 섞여 있어도 절대 화면에 나가지 않게 가린다 */
+  function tcScrubKey(s) {
+    s = String(s == null ? '' : s);
     try {
-      var j = JSON.parse(txt || '{}');
-      msg = (j && (j.message || (j.error && j.error.message) || j.detail)) || '';
-    } catch (e) { msg = String(txt || '').slice(0, 200); }
+      var k = getTcKey();
+      if (k) s = s.split(k).join('***');
+    } catch (e) { /* 무시 */ }
+    return s;
+  }
+
+  function tcErrText(v) {
+    if (v == null) return '';
+    if (typeof v === 'object') {
+      if (typeof v.message === 'string') return v.message;
+      try { return JSON.stringify(v); } catch (e) { return ''; }
+    }
+    return String(v);
+  }
+
+  function tcHttpErr(status, txt) {
+    var raw = String(txt || '');
+    var msg = '';
+    var code = '';
+    var parsed = false;
+    try {
+      var j = JSON.parse(raw || '{}');
+      parsed = true;
+      if (j && typeof j === 'object') {
+        code = tcErrText(j.error_code || (j.error && j.error.error_code) || j.code || '');
+        msg = tcErrText(j.message || (j.error && j.error.message) || j.detail || (typeof j.error === 'string' ? j.error : '') || '');
+      } else if (j != null) {
+        msg = String(j);
+      }
+    } catch (e) { parsed = false; }
+    if (!parsed) {
+      /* JSON이 아니라 HTML(예: 프록시·서버 오류 페이지)이면 태그·스크립트를 걷어낸 앞부분만 남긴다 */
+      msg = raw
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;/gi, "'");
+    }
+    msg = tcErrText(msg).replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    code = tcErrText(code).replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    if (code && msg.indexOf(code) === -1) msg = msg ? (code + ': ' + msg) : code;
+    msg = tcScrubKey(msg).slice(0, 200);
     if (status === 401 || status === 403) return makeErr('tcauth', { status: status, message: msg });
     if (status === 402) return makeErr('tccredit', { status: status, message: msg });
     if (status === 429) return makeErr('tcquota', { status: status, message: msg });
@@ -3953,7 +3998,10 @@
   /* 실패한 단계를 화면(tcStatus)과 토스트에 바로 보여 준다 — 원인을 숨기지 않는다 */
   function tcToastErr(err) {
     var code = tcErrCode(err);
-    var msg = t('msg.tcFailDiag', { code: code });
+    var detail = tcScrubKey(err && err.message ? err.message : '')
+      .replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    if (detail.length > 80) detail = detail.slice(0, 79) + '…';
+    var msg = t('msg.tcFailDiag', { code: detail ? (code + ': ' + detail) : code });
     if (el.tcStatus) {
       el.tcStatus.textContent = msg;
       el.tcStatus.className = 'voice-status is-warn';
