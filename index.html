@@ -1277,6 +1277,7 @@
       'msg.tcAuth': '타입캐스트 키가 맞지 않아요 · 기기 음성으로 방송합니다.',
       'msg.tcNet': 'AI 성우 연결이 안 돼요 · 기기 음성으로 방송합니다.',
       'msg.tcFail': 'AI 성우 음성을 못 만들어요 · 기기 음성으로 방송합니다.',
+      'msg.tcFailDiag': 'AI 성우 실패({code}) · 기기 음성으로 읽을게요',
       'st.on': '서버 연결됨 · 완전 무료', 'st.off': '서버 미연결 · [연결 확인]을 눌러 주세요',
       'option.title': '읽는 속도 · 반복', 'option.rate': '읽는 속도', 'option.rate.aria': '읽는 속도 조절', 'option.presets.aria': '속도 프리셋',
       'option.rate.slow': '0.8x 천천히', 'option.rate.normal': '1.0x 보통', 'option.rate.fast': '1.2x 빠르게',
@@ -1412,6 +1413,7 @@
       'msg.tcAuth': 'The Typecast key is not valid · Broadcasting with the device voice.',
       'msg.tcNet': 'Cannot reach the AI voice service · Broadcasting with the device voice.',
       'msg.tcFail': 'Could not create the AI voice audio · Broadcasting with the device voice.',
+      'msg.tcFailDiag': 'AI voice failed ({code}) · Reading with the device voice',
       'st.on': 'server connected · completely free', 'st.off': 'server not connected · tap [Check connection]',
       'option.title': 'Speed · Repeat', 'option.rate': 'Reading speed', 'option.rate.aria': 'Adjust reading speed', 'option.presets.aria': 'Speed presets',
       'option.rate.slow': '0.8x Slow', 'option.rate.normal': '1.0x Normal', 'option.rate.fast': '1.2x Fast',
@@ -1547,6 +1549,7 @@
       'msg.tcAuth': 'タイプキャストのキーが一致しません・端末の音声で放送します。',
       'msg.tcNet': 'AI 音声サービスに接続できません・端末の音声で放送します。',
       'msg.tcFail': 'AI 音声を作成できません・端末の音声で放送します。',
+      'msg.tcFailDiag': 'AI 音声失敗（{code}）・端末の音声で読み上げます。',
       'st.on': 'サーバー接続済み・完全無料', 'st.off': 'サーバー未接続・［接続確認］を押してください',
       'option.title': '読み上げ速度・繰り返し', 'option.rate': '読み上げ速度', 'option.rate.aria': '読み上げ速度の調整', 'option.presets.aria': '速度プリセット',
       'option.rate.slow': '0.8x ゆっくり', 'option.rate.normal': '1.0x ふつう', 'option.rate.fast': '1.2x はやく',
@@ -1682,6 +1685,7 @@
       'msg.tcAuth': 'Typecast 密钥不正确 · 将使用设备语音播放。',
       'msg.tcNet': '无法连接 AI 配音服务 · 将使用设备语音播放。',
       'msg.tcFail': '无法生成 AI 配音 · 将使用设备语音播放。',
+      'msg.tcFailDiag': 'AI 配音失败（{code}）· 将使用设备语音朗读',
       'st.on': '服务器已连接 · 完全免费', 'st.off': '服务器未连接 · 请点击[检查连接]',
       'option.title': '语速 · 循环', 'option.rate': '语速', 'option.rate.aria': '调整语速', 'option.presets.aria': '语速预设',
       'option.rate.slow': '0.8x 慢速', 'option.rate.normal': '1.0x 正常', 'option.rate.fast': '1.2x 快速',
@@ -2991,12 +2995,12 @@
   }
 
   /* ---------- 작은 도우미 ---------- */
-  function toast(msg) {
+  function toast(msg, ms) {
     if (!el.toast) return;
     el.toast.textContent = msg;
     el.toast.className = 'toast is-on';
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.toast.className = 'toast'; }, 2600);
+    toastTimer = setTimeout(function () { el.toast.className = 'toast'; }, ms || 2600);
   }
 
   function setAlert(msg) {
@@ -3712,8 +3716,14 @@
     return sharedAudio;
   }
 
+  /* 아이폰(iOS 17+) 무음 스위치가 켜져 있어도 소리가 나도록 재생 세션을 지정한다 */
+  function setPlaybackAudioSession() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* 무시 */ }
+  }
+
   /* 아이폰 사파리 오디오 잠금 풀기: 클릭 핸들러 안에서 먼저 무음을 재생해 둔다 */
   function unlockAudio() {
+    setPlaybackAudioSession();
     var a = getSharedAudio();
     try {
       a.src = SILENT_WAV_DATA_URI;
@@ -3925,13 +3935,30 @@
     return makeErr('tchttp', { status: status, message: msg });
   }
 
+  /* 실패한 단계·HTTP 상태를 짧게 표기한다 (API 키 값은 절대 넣지 않는다) */
+  function tcErrCode(err) {
+    var kind = (err && err.kind) || 'unknown';
+    var st = err && typeof err.status === 'number' ? err.status : 0;
+    if (kind === 'tcauth' || kind === 'tchttp' || kind === 'tccredit' || kind === 'tcquota' || kind === 'tcbusy') {
+      if (!st) st = kind === 'tcauth' ? 401 : (kind === 'tccredit' ? 402 : (kind === 'tcquota' ? 429 : 0));
+      return st ? ('HTTP ' + st) : 'http';
+    }
+    if (kind === 'tcempty') return 'empty';
+    if (kind === 'tcdecode') return 'decode';
+    if (kind === 'tcplay') return 'play';
+    if (kind === 'nokey') return 'nokey';
+    return kind;
+  }
+
+  /* 실패한 단계를 화면(tcStatus)과 토스트에 바로 보여 준다 — 원인을 숨기지 않는다 */
   function tcToastErr(err) {
-    var kind = err && err.kind;
-    if (kind === 'tccredit') toast(t('msg.tcCredit'));
-    else if (kind === 'tcquota') toast(t('msg.tcQuota'));
-    else if (kind === 'tcauth') toast(t('msg.tcAuth'));
-    else if (kind === 'timeout' || kind === 'network') toast(t('msg.tcNet'));
-    else toast(t('msg.tcFail'));
+    var code = tcErrCode(err);
+    var msg = t('msg.tcFailDiag', { code: code });
+    if (el.tcStatus) {
+      el.tcStatus.textContent = msg;
+      el.tcStatus.className = 'voice-status is-warn';
+    }
+    toast(msg, 5200);
   }
 
   function tcClearCache() {
@@ -4018,6 +4045,9 @@
 
   /* 반드시 사용자 탭(클릭 핸들러) 안에서 동기적으로 불러야 아이폰 사파리에서 소리가 난다 */
   function tcUnlockAudio() {
+    setPlaybackAudioSession();
+    /* 공유 <audio> 요소에 무음 WAV를 재생해 잠금을 푼다 — fetch가 끝난 뒤에도 새 소리를 재생할 수 있게 */
+    try { unlockAudio(); } catch (e) { /* 무시 */ }
     var ac = tcEnsureAc();
     if (!ac) return;
     try {
@@ -4026,6 +4056,22 @@
         if (pr && typeof pr.catch === 'function') pr.catch(function () { /* 무시 */ });
       }
     } catch (e) { /* 무시 */ }
+    /* 1샘플 무음 버퍼를 재생해 iOS WebAudio 출력을 깨운다 */
+    try {
+      var buf = ac.createBuffer(1, 1, 22050);
+      var src = ac.createBufferSource();
+      src.buffer = buf;
+      src.connect(ac.destination);
+      src.start(0);
+    } catch (e) { /* 무시 */ }
+  }
+
+  function tcIsIOS() {
+    try {
+      var ua = navigator.userAgent || '';
+      if (/iPhone|iPad|iPod/i.test(ua)) return true;
+      return (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    } catch (e) { return false; }
   }
 
   function tcDecode(rec) {
@@ -4128,11 +4174,15 @@
     }
     function viaAudioEl() {
       if (!rec.blobUrl) { tcFallback(session, chunk, makeErr('tcdecode')); return; }
+      /* 아이폰은 클릭 안에서 잠금을 풀어 둔 공유 <audio>를 재사용해야
+         비동기 fetch 뒤에도 소리가 막히지 않는다 */
       var a;
-      try { a = new Audio(rec.blobUrl); } catch (e) { a = null; }
+      try { a = getSharedAudio(); } catch (e) { a = null; }
       if (!a) { tcFallback(session, chunk, makeErr('tcdecode')); return; }
+      try { a.onended = null; } catch (e) { /* 무시 */ }
+      try { a.onerror = null; } catch (e) { /* 무시 */ }
+      try { a.pause(); } catch (e) { /* 무시 */ }
       tc.audioEl = a;
-      try { a.playbackRate = clamp(state.rate, 0.5, 2); } catch (e) { /* 무시 */ }
       a.onended = function () {
         if (tc.audioEl !== a) return;
         tc.audioEl = null;
@@ -4143,6 +4193,12 @@
         tc.audioEl = null;
         tcFallback(session, chunk, makeErr('tcplay'));
       };
+      try { a.playbackRate = clamp(state.rate, 0.5, 2); } catch (e) { /* 무시 */ }
+      try { a.src = rec.blobUrl; } catch (e) {
+        tc.audioEl = null;
+        tcFallback(session, chunk, makeErr('tcplay'));
+        return;
+      }
       if (speech.state !== 'paused') setStatus('playing', 'status.playing');
       var pr = a.play();
       if (pr && typeof pr.catch === 'function') {
@@ -4153,7 +4209,9 @@
         });
       }
     }
-    if (ac && typeof ac.decodeAudioData === 'function') {
+    /* 아이폰은 무음 스위치와 관계없이 <audio> 재생이 안정적이라 공유 오디오 요소를 바로 쓴다.
+       그 밖의 브라우저는 AudioContext로 재생하고, 실패하면 공유 오디오 요소로 넘어간다. */
+    if (!tcIsIOS() && ac && typeof ac.decodeAudioData === 'function') {
       tcDecode(rec).then(function (buf) {
         if (session !== speech.session) return;
         var src;
@@ -4214,6 +4272,7 @@
       if (getTcKey()) {
         speech.tcActive = true;
         speech.tcChunks = tcBuildChunks(text);
+        if (el.tcStatus) updateTcUI();
         tcUnlockAudio();
       } else {
         toast(t('msg.tcNoKey'));
@@ -4237,13 +4296,16 @@
     if (speech.state === 'playing') {
       speech.state = 'paused';
       try {
-        if (speech.tcActive && tc.ac) {
-          var sp = tc.ac.suspend();
-          if (sp && typeof sp.catch === 'function') sp.catch(function () { /* 무시 */ });
+        if (speech.tcActive) {
+          if (tc.srcNode && tc.ac) {
+            var sp = tc.ac.suspend();
+            if (sp && typeof sp.catch === 'function') sp.catch(function () { /* 무시 */ });
+          } else if (tc.audioEl) {
+            tc.audioEl.pause();
+          }
         } else if (speech.audio) speech.audio.pause();
         else if ('speechSynthesis' in window) window.speechSynthesis.pause();
       } catch (e) { /* 무시 */ }
-      if (speech.tcActive && tc.audioEl) { try { tc.audioEl.pause(); } catch (e) { /* 무시 */ } }
       el.pauseLabel.textContent = t('btn.resume');
       setStatus('paused', 'status.paused');
       return;
@@ -4251,12 +4313,15 @@
     if (speech.state === 'paused') {
       speech.state = 'playing';
       try {
-        if (speech.tcActive && tc.ac) {
-          var rs = tc.ac.resume();
-          if (rs && typeof rs.catch === 'function') rs.catch(function () { /* 무시 */ });
-        } else if (speech.tcActive && tc.audioEl) {
-          var pa = tc.audioEl.play();
-          if (pa && typeof pa.catch === 'function') pa.catch(function () { /* 무시 */ });
+        if (speech.tcActive) {
+          if (tc.ac && tc.srcNode) {
+            var rs = tc.ac.resume();
+            if (rs && typeof rs.catch === 'function') rs.catch(function () { /* 무시 */ });
+          }
+          if (tc.audioEl) {
+            var pa = tc.audioEl.play();
+            if (pa && typeof pa.catch === 'function') pa.catch(function () { /* 무시 */ });
+          }
         } else if (speech.audio && speech.audio.src) {
           var pr = speech.audio.play();
           if (pr && typeof pr.catch === 'function') pr.catch(function () { /* 무시 */ });
