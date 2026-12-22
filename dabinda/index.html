@@ -435,8 +435,10 @@
   var MODEL_CHAIN = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3.5-flash-lite'];
   var REQ_TIMEOUT_MS = 25000;
 
-  var AUTO_INTERVAL_MS = 2800;        // 음성 재생이 끝난 뒤 다음 프레임까지 (2.8초)
+  var AUTO_INTERVAL_MS = 750;         // 음성 재생이 끝난 뒤 다음 프레임까지 (0.75초 · 실시간에 가깝게)
   var AUTO_ERR_INTERVAL_MS = 4000;    // 자동 안내 중 오류 뒤 재시도 간격
+  var AUTO_NO_CHANGE = '[변화없음]';   // 직전 안내와 달라진 것이 없을 때 모델이 돌려주는 토큰 (음성 생략)
+  var AUTO_HISTORY_MAX = 2;           // 다음 프롬프트에 참고로 넘기는 최근 자동 안내 개수 (최신 1~2회)
 
   var STRIDE_DEFAULT = 65;
   var STRIDE_OPTIONS = [55, 60, 65, 70, 75, 80];
@@ -479,7 +481,8 @@
     stride: STRIDE_DEFAULT,
     keySource: '', tcSource: '',
     busy: false, currentMode: '', runId: 0,
-    hasResult: false, lastText: '', lastMode: '', lastModel: '', lastMeta: '', lastAuto: ''
+    hasResult: false, lastText: '', lastMode: '', lastModel: '', lastMeta: '', lastAuto: '',
+    autoHistory: []
   };
   var auto = { on: false, timer: null, fails: 0 };
   var speech = { token: 0, pending: null, speaking: false };
@@ -775,20 +778,31 @@
       };
     }
     if (mode === 'auto') {
-      var prev = state.lastAuto ? state.lastAuto : '(없음)';
-      return {
-        system: [
-          '너는 시각장애인의 보행을 돕는 카메라 안내 보조다. 스마트 안경처럼 몇 초마다 앞쪽 화면을 보고 "바뀐 위험"만 아주 짧게 말한다.',
-          '규칙:',
-          '- 직전 안내와 비교해서 새로 생기거나 가까워진 위험 요소(턱, 계단, 자전거, 사람, 신호등, 문, 차)만 말한다.',
-          '- 거리는 사용자 보폭 ' + stride + 'cm로 환산해 "약 N걸음 앞" 형식으로 말한다. (걸음 수 = 거리(m) × 100 ÷ ' + stride + ', 반올림. 예: 1.5미터 앞 계단 → 약 ' + ex + '걸음 앞 계단)',
-          '- 반드시 1문장, 15~25자 이내로 아주 짧게 말한다.',
-          '- 특이사항이 없으면 정확히 "앞쪽 길 트여 있어요"라고만 말한다.',
-          '- 인사말, 설명, 이모지, 따옴표, 번호는 쓰지 않는다.',
-          '- 화면에서 확실히 보이는 것만 말한다. 추측하지 않는다.'
-        ].join('\n'),
-        user: '직전 안내: "' + prev + '"\n지금 화면을 보고 직전 안내와 달라진 위험만, 내 보폭 ' + stride + 'cm 기준 "약 N걸음 앞"으로 한 문장만 말해 줘.'
-      };
+      var hist = (state.autoHistory && state.autoHistory.length) ? state.autoHistory.slice(-AUTO_HISTORY_MAX) : [];
+      var hasHist = hist.length > 0;
+      var prev = hasHist ? hist[hist.length - 1] : '(없음)';
+      var prev2 = hist.length > 1 ? hist[hist.length - 2] : '';
+      var autoSystem = [
+        '너는 시각장애인이 카메라 앞의 사물과 주변을 실시간으로 이해하도록 돕는 카메라 안내 보조다. 스마트 안경처럼 짧은 간격으로 화면을 보고, 직전 안내와 달라진 것만 아주 짧게 말한다.',
+        '규칙:',
+        '- 직전 안내와 비교해서 새로 보이거나 달라진 사물·사람·움직임·위험(턱, 계단, 자전거, 차, 문, 신호등, 장애물)만 말한다. 이미 말한 것과 같은 장면은 반복해서 설명하지 않는다.',
+        '- 사물을 말할 때는 이름과 눈에 띄는 색, 위치(정면·앞·왼쪽·오른쪽·바로 앞)를 함께 말한다. 예: "왼쪽 약 2걸음 앞 흰색 의자"',
+        '- 거리는 사용자 보폭 ' + stride + 'cm로 환산해 "약 N걸음 앞" 형식으로 말한다. (걸음 수 = 거리(m) × 100 ÷ ' + stride + ', 반올림. 예: 1.5미터 앞 계단 → 약 ' + ex + '걸음 앞 계단) 아주 가까우면 "바로 앞"이라고 말한다.',
+        '- 자동 안내를 막 켠 첫 화면이면 지금 보이는 주요 사물과 위험을 1~2문장으로 바로 설명한다. 위험이 없고 특별한 사물도 없으면 "앞쪽 길 트여 있어요"라고 말한다.',
+        '- 이어서 보는 화면이면 달라진 것만 1문장, 25자 안팎으로 아주 짧게 말한다.',
+        '- 앞선 안내와 비교해 새로 보이거나 달라진 것이 정말 없으면, 다른 말 없이 정확히 "' + AUTO_NO_CHANGE + '" 라고만 답한다.',
+        '- 인사말, 설명, 이모지, 따옴표, 번호는 쓰지 않는다.',
+        '- 화면에서 확실히 보이는 것만 말한다. 추측하지 않는다.'
+      ];
+      var autoUser;
+      if (!hasHist) {
+        autoUser = '직전 안내: "(없음)"\n지금 자동 안내를 막 켠 첫 화면이야. 지금 보이는 주요 사물과 위험을 내 보폭 ' + stride + 'cm 기준 "약 N걸음 앞" 위치로 1~2문장으로 바로 설명해 줘.';
+      } else {
+        autoUser = '직전 안내: "' + prev + '"' + (prev2 ? '\n그 이전 안내: "' + prev2 + '"' : '') +
+          '\n지금 화면을 직전 안내와 비교해서 새로 보이거나 달라진 사물·움직임·변화만, 내 보폭 ' + stride + 'cm 기준 "약 N걸음 앞" 위치로 한 문장만 말해 줘.' +
+          '\n새로 보이거나 달라진 것이 없으면 정확히 ' + AUTO_NO_CHANGE + ' 라고만 답해.';
+      }
+      return { system: autoSystem.join('\n'), user: autoUser };
     }
     if (mode === 'ask') {
       return {
@@ -863,9 +877,21 @@
     s = s.replace(/\n+/g, ' ').replace(/[ \t]+/g, ' ');
     s = trim(s);
     if (mode === 'auto') {
-      var m = s.match(/^[^.!?。！？]+[.!?。！？]?/);
-      if (m && m[0]) s = trim(m[0]);
-      if (s.length > 60) s = trim(s.slice(0, 60));
+      /* 변화 없음 토큰(대괄호·점 유무, 앞뒤 공백 변형 포함)은 하나로 정규화한다 */
+      var nc = s.match(/^[\[\(（【]?\s*변화\s*없음\s*[\]\)）】]?[\s.!?。！？,:：\-]*/);
+      if (nc) {
+        var rest = trim(s.slice(nc[0].length));
+        if (!rest) return AUTO_NO_CHANGE;
+        s = rest;
+      }
+      /* 한두 문장까지만, 80자 이내로 */
+      var sents = s.match(/[^.!?。！？]+[.!?。！？]?/g) || [s];
+      s = trim(sents.slice(0, 2).join(' '));
+      if (s.length > 80) {
+        var cut = s.slice(0, 80);
+        var sp = cut.lastIndexOf(' ');
+        s = trim(sp > 20 ? cut.slice(0, sp) : cut);
+      }
     } else if (s.length > 300) {
       var cut = s.slice(0, 300);
       var dot = Math.max(cut.lastIndexOf('.'), cut.lastIndexOf('요'));
@@ -1281,7 +1307,9 @@
 
   /* =====================================================================
      8) 자동 안내 (스마트 안경 모드)
-        응답 + 음성 재생이 완전히 끝난 뒤 AUTO_INTERVAL_MS(2.8초) 후 다음 프레임 캡처
+        응답 + 음성 재생이 완전히 끝난 뒤 AUTO_INTERVAL_MS(0.75초) 후 다음 프레임 캡처.
+        최근 자동 안내 1~2회를 프롬프트에 넘겨 달라진 것만 말하게 하고,
+        변화가 없으면 모델이 AUTO_NO_CHANGE 를 돌려주어 음성 없이 다음 프레임으로 넘어간다.
      ===================================================================== */
   function clearAutoTimer() {
     if (auto.timer) { clearTimeout(auto.timer); auto.timer = null; }
@@ -1319,6 +1347,7 @@
       auto.on = true;
       auto.fails = 0;
       state.lastAuto = '';
+      state.autoHistory = [];   // 처음 켤 때는 항상 첫 화면을 바로 설명하도록 기록을 비운다
       unlockSpeech();
       tcUnlockAudio();
       updateAutoUI();
@@ -1364,6 +1393,20 @@
     var d = new Date();
     function p(n) { return (n < 10 ? '0' : '') + n; }
     return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+
+  function pushAutoHistory(text) {
+    if (!state.autoHistory) state.autoHistory = [];
+    state.autoHistory.push(text);
+    while (state.autoHistory.length > AUTO_HISTORY_MAX) state.autoHistory.shift();
+  }
+
+  /* 변화 없음: 직전 안내 문구는 그대로 두고 시각 표시만 조용히 갱신 */
+  function showAutoNoChange() {
+    state.lastMeta = '변화 없음 · ' + fmtTime();
+    el.resMode.textContent = modeLabel('auto');
+    el.resMode.className = 'res-mode';
+    if (el.resMeta) el.resMeta.textContent = state.lastMeta;
   }
 
   function showResult(mode, text, model) {
@@ -1414,7 +1457,16 @@
       if (myRun !== state.runId) return;
       state.busy = false;
       setBusyUI(null);
-      if (mode === 'auto') state.lastAuto = res.text;
+      if (mode === 'auto' && res.text === AUTO_NO_CHANGE) {
+        /* 달라진 것이 없으면 음성으로 반복하지 않고 다음 프레임으로 */
+        showAutoNoChange();
+        if (auto.on) scheduleAuto(AUTO_INTERVAL_MS);
+        return;
+      }
+      if (mode === 'auto') {
+        state.lastAuto = res.text;
+        pushAutoHistory(res.text);
+      }
       showResult(mode, res.text, res.model);
       return speakText(res.text, {}).then(function () {
         if (myRun !== state.runId) return;
