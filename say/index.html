@@ -417,6 +417,10 @@
           <button class="vchip" type="button" data-voice="calmF" aria-pressed="false">여·차분</button>
           <button class="vchip" type="button" data-voice="deepM" aria-pressed="false">남·진중</button>
           <button class="vchip" type="button" data-voice="device" aria-pressed="false">기기 음성</button>
+          <button class="vchip" type="button" data-voice="stF1" aria-pressed="false">맥·여1</button>
+          <button class="vchip" type="button" data-voice="stM1" aria-pressed="false">맥·남1</button>
+          <button class="vchip" type="button" data-voice="stF2" aria-pressed="false">맥·여2</button>
+          <button class="vchip" type="button" data-voice="stM2" aria-pressed="false">맥·남2</button>
         </div>
       </div>
       <button id="speakBtn" class="btn-primary btn-speak" type="button" aria-pressed="false">
@@ -541,8 +545,10 @@
     inherit: 'aptBroadcastAi.apiKey.v1',   // 같은 오리진의 아파트보이스 키
     recent: 'daeshinMalhae.recent.v1',
     tcKey: 'daeshinMalhae.typecastKey.v1',   // 타입캐스트 AI 성우 키 (이 폰에만)
-    tcVoice: 'daeshinMalhae.typecastVoice.v1'
+    tcVoice: 'daeshinMalhae.typecastVoice.v1',
+    stUrl: 'daeshinMalhae.supertonicUrl.v1'
   };
+  var DEFAULT_ST_URL = 'https://anvil-catalyst-vascular.ngrok-free.dev';
   var API_ROOT = 'https://generativelanguage.googleapis.com/v1beta';
   var MODEL_CHAIN = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
   var REQ_TIMEOUT_MS = 25000;
@@ -570,7 +576,11 @@
     brightM: { label: '남·밝음', voice: 'hyunjun' },
     calmF:   { label: '여·차분', voice: 'nayoon' },
     deepM:   { label: '남·진중', voice: 'ozzie' },
-    device:  { label: '기기 음성', voice: '', device: true }   // 타입캐스트 대신 기기 speechSynthesis로 읽는다
+    device:  { label: '기기 음성', voice: '', device: true },  // 타입캐스트 대신 기기 speechSynthesis로 읽는다
+    stF1:    { label: '맥·여1',   voice: '', super: true, stVoice: 'F1' },
+    stM1:    { label: '맥·남1',   voice: '', super: true, stVoice: 'M1' },
+    stF2:    { label: '맥·여2',   voice: '', super: true, stVoice: 'F2' },
+    stM2:    { label: '맥·남2',   voice: '', super: true, stVoice: 'M2' }
   };
   /* 앱의 6톤 → 타입캐스트 감정 프리셋/세기 + 자동 기본 보이스 */
   var TC_TONE = {
@@ -883,10 +893,18 @@
   }
   /* '기기 음성' 칩을 고른 상태 — 키가 있어도 타입캐스트를 쓰지 않고 기기 speechSynthesis로 읽는다 */
   function isDeviceVoice() { return state.voiceSel === 'device'; }
+  function isSuperVoice() {
+    var c = TC_VOICE_CHIPS[state.voiceSel];
+    return !!(c && c.super);
+  }
+  function getStUrl() {
+    var u = trim(lsGet(LS.stUrl));
+    return (u || DEFAULT_ST_URL).replace(/\/+$/, '');
+  }
 
   function tcVoiceIdFor(toneKey, sel) {
     var chip = TC_VOICE_CHIPS[sel];
-    if (!chip || chip.device) chip = TC_VOICE_CHIPS.auto;
+    if (!chip || chip.device || chip.super) chip = TC_VOICE_CHIPS.auto;
     var name = chip.voice || (TC_TONE[toneKey] || TC_TONE.comic).voice;
     return TC_VOICES[name].id;
   }
@@ -984,6 +1002,7 @@
 
   /* 생성 직후 백그라운드 미리 받기 — 이미 받았거나 받는 중이면 다시 요청하지 않는다 */
   function prefetchTts(text, toneKey) {
+    if (isSuperVoice()) return;
     if (!getTcKey()) return;
     if (isDeviceVoice()) return;   // 기기 음성을 고르면 크레딧을 쓰지 않는다
     text = trim(text);
@@ -1119,6 +1138,75 @@
     if (token === tc.playToken) { setTtsLoading(false); speakNow(rec.text, rec.tone); }
   }
 
+  /* 맥북 Supertonic 3 (고정 주소 ngrok · 무료 무제한) 재생 */
+  function speakWithSupertonic(text, toneKey) {
+    text = trim(text);
+    if (!text) { toast('읽을 문장이 없어요'); return; }
+    var chip = TC_VOICE_CHIPS[state.voiceSel] || TC_VOICE_CHIPS.stF1;
+    var stVoice = chip.stVoice || 'F1';
+    var base = getStUrl();
+    var cacheKey = 'st\u241f' + base + '\u241f' + stVoice + '\u241f' + text;
+    tcUnlockAudio();
+    var myToken = ++tc.playToken;
+
+    function playUrl(url) {
+      if (myToken !== tc.playToken) return;
+      var a;
+      try { a = new Audio(url); } catch (e) { a = null; }
+      if (!a) { setTtsLoading(false); speakNow(text, toneKey); return; }
+      tc.audioEl = a;
+      a.onended = function () {
+        if (tc.audioEl !== a) return;
+        tc.audioEl = null;
+        if (myToken === tc.playToken) { setTtsLoading(false); setSpeaking(false); }
+      };
+      try {
+        var p = a.play();
+        if (p && typeof p.catch === 'function') p.catch(function () {
+          if (tc.audioEl === a) tc.audioEl = null;
+          if (myToken === tc.playToken) { setTtsLoading(false); speakNow(text, toneKey); }
+        });
+      } catch (e) {
+        tc.audioEl = null;
+        if (myToken === tc.playToken) { setTtsLoading(false); speakNow(text, toneKey); }
+        return;
+      }
+      setTtsLoading(false);
+      setSpeaking(true);
+    }
+
+    var cached = tc.cache[cacheKey];
+    if (cached && cached.blobUrl) {
+      playUrl(cached.blobUrl);
+      return;
+    }
+
+    setTtsLoading(true);
+    var controller = (typeof AbortController === 'function') ? new AbortController() : null;
+    var timer = setTimeout(function () { if (controller) try { controller.abort(); } catch (e) {} }, 35000);
+    fetch(base + '/v1/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
+      body: JSON.stringify({ text: text, voice: stVoice, lang: 'ko', speed: 1.0, response_format: 'wav' }),
+      signal: controller ? controller.signal : undefined
+    }).then(function (res) {
+      clearTimeout(timer);
+      if (!res || !res.ok) throw new Error('super http ' + (res ? res.status : 0));
+      return res.blob();
+    }).then(function (blob) {
+      if (!blob || !blob.size) throw new Error('super empty');
+      var url = URL.createObjectURL(blob);
+      tc.cache[cacheKey] = { status: 'ready', blobUrl: url };
+      playUrl(url);
+    }).catch(function () {
+      clearTimeout(timer);
+      if (myToken !== tc.playToken) return;
+      setTtsLoading(false);
+      toast('맥북 음성 서버 연결이 안 돼요 · 기기 음성으로 읽을게요');
+      speakNow(text, toneKey);
+    });
+  }
+
   /* 말하기 클릭 핸들러에서 동기 호출 — 캐시가 있으면 바로(탭 안에서) 재생 */
   function speakWithTypecast(text, toneKey) {
     text = trim(text);
@@ -1189,23 +1277,27 @@
     if (silent !== true && el.resultCard && !el.resultCard.hidden) {
       if (state.speaking || state.ttsLoading) stopSpeaking();
       var txt = trim(el.resultText.value);
-      if (txt) {
-        // 기기 음성은 기다림 없이 바로 읽어 준다 (타입캐스트 호출·크레딧 없음)
-        if (isDeviceVoice()) speakNow(txt, state.curTone);
-        else prefetchTts(txt, state.curTone);
-      }
+    if (txt) {
+      // 기기 음성은 기다림 없이 바로 읽어 준다 (타입캐스트 호출·크레딧 없음)
+      if (isDeviceVoice()) speakNow(txt, state.curTone);
+      else if (isSuperVoice()) speakWithSupertonic(txt, state.curTone);
+      else prefetchTts(txt, state.curTone);
+    }
     }
   }
 
-  /* 말하기 영역 상태 표시 — AI 성우(타입캐스트) / 기기 음성 */
+  /* 말하기 영역 상태 표시 — AI 성우(타입캐스트) / 맥북 Supertonic / 기기 음성 */
   function updateVoiceUI() {
     var hasKey = !!getTcKey();
-    var aiOn = hasKey && !isDeviceVoice();
+    var superOn = isSuperVoice();
+    var aiOn = !superOn && hasKey && !isDeviceVoice();
     if (el.voiceBox) {
-      el.voiceBox.classList.toggle('is-ai', aiOn);
-      el.voiceBox.classList.toggle('voice-box--off', !hasKey);   // 키가 없을 때만 칩을 흐리게
+      el.voiceBox.classList.toggle('is-ai', aiOn || superOn);
+      el.voiceBox.classList.toggle('voice-box--off', !hasKey && !superOn);   // 키가 없을 때만 칩을 흐리게
     }
-    if (el.voiceStatus) el.voiceStatus.textContent = aiOn ? 'AI 성우 (타입캐스트)' : '기기 음성';
+    if (el.voiceStatus) {
+      el.voiceStatus.textContent = superOn ? '맥북 음성 (Supertonic)' : (aiOn ? 'AI 성우 (타입캐스트)' : '기기 음성');
+    }
   }
 
   function updateTcUI() {
@@ -1483,7 +1575,8 @@
     showResult(item.text, state.curTone, item.target || '', true);
     if (state.speaking || state.ttsLoading) stopSpeaking();
     state.playingId = item.id;
-    if (getTcKey() && !isDeviceVoice()) speakWithTypecast(item.text, state.curTone);
+    if (isSuperVoice()) speakWithSupertonic(item.text, state.curTone);
+    else if (getTcKey() && !isDeviceVoice()) speakWithTypecast(item.text, state.curTone);
     else speakNow(item.text, state.curTone);
   }
 
@@ -2435,6 +2528,7 @@
     el.speakBtn.addEventListener('click', function () {
       if (state.speaking || state.ttsLoading) { stopSpeaking(); return; }
       state.playingId = '';
+      if (isSuperVoice()) { speakWithSupertonic(el.resultText.value, state.curTone); return; }
       if (getTcKey() && !isDeviceVoice()) { speakWithTypecast(el.resultText.value, state.curTone); return; }
       speakNow(el.resultText.value, state.curTone);
     });
