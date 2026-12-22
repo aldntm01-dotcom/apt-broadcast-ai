@@ -260,6 +260,11 @@
   .tc-desc{margin:5px 2px 8px;font-size:11.5px;font-weight:600;color:var(--sub);line-height:1.5}
   .tc-guide{margin-top:10px;font-size:11px;color:var(--ink-2);line-height:1.65}
   .tc-guide b{font-weight:800;color:var(--ink-2)}
+  .tc-key-msg{margin:8px 0 0;padding:7px 10px;border-radius:10px;background:rgba(2,132,199,.08);color:var(--ink-2);font-size:11.5px;font-weight:700;line-height:1.45}
+  .tc-key-msg.is-hi{background:rgba(13,148,136,.13);color:#0B6B62}
+  .tc-key-msg.is-warn{background:var(--amber-bg);border:1px solid var(--amber-line);color:#7A5200}
+  .tc-key-msg.is-err{background:var(--danger-bg);border:1px solid var(--danger-line);color:var(--danger)}
+  .tc-badge--bad{background:var(--danger-bg);color:var(--danger)}
   .option-hint{margin:7px 0 0;font-size:11px;font-weight:500;color:var(--muted);line-height:1.5}
   .option-hint b{color:var(--ink-2);font-weight:700}
   .ios-hint{margin-top:8px}
@@ -999,6 +1004,7 @@
           <button id="tcKeySave" class="btn-primary" type="button" data-i18n="key.save">저장</button>
           <button id="tcKeyDelete" class="btn-outline" type="button" data-i18n="key.delete">삭제</button>
         </div>
+        <p id="tcKeyMsg" class="tc-key-msg" role="status" aria-live="polite" hidden></p>
         <div class="guide tc-guide">
           <b data-i18n="tc.guide.title">키 받는 곳</b> · <span data-i18n="tc.guide">typecast.ai 로그인 → 개발자(API) 메뉴 → API 키 복사 → 위 칸에 붙여넣고 [저장]</span>
         </div>
@@ -1066,6 +1072,8 @@
   var DEFAULT_ST_SPEAKER = 'F1';
   /* 타입캐스트 AI 성우 (TTS) — 키는 사용자가 설정 시트에서 넣고 이 폰의 localStorage에만 저장한다 */
   var TC_TTS_URL = 'https://api.typecast.ai/v1/text-to-speech';
+  /* 키 확인용 구독 조회 (글자 수를 깎지 않는다) — CORS 허용 확인됨(https://aldntm01-dotcom.github.io) */
+  var TC_SUB_URL = 'https://api.typecast.ai/v1/users/me/subscription';
   var TC_MODEL = 'ssfm-v31';
   var TC_TIMEOUT_MS = 25000;
   var TC_MAX_TEXT = 2000;
@@ -1253,6 +1261,12 @@
       'tc.key.off': '키 없음 · 기기 음성 사용', 'tc.key.on': '인증됨 · AI 성우 사용 가능', 'tc.key.inherited': '인증됨 · 대신말해에 저장된 키를 그대로 가져왔어요',
       'tc.saved': '타입캐스트 키를 저장했어요 · AI 성우 켜짐', 'tc.deleted': '타입캐스트 키를 지웠어요 · 기기 음성으로 방송합니다',
       'tc.empty': '타입캐스트 키를 붙여넣어 주세요', 'tc.noKeySaved': '저장된 타입캐스트 키가 없어요',
+      'tc.key.bad': '키 확인 실패 · 키를 다시 확인해 주세요',
+      'tc.switched': 'AI 성우({name})로 전환했어요',
+      'tc.switched.remain': 'AI 성우({name})로 전환했어요 · 남은 한도 {n}자',
+      'tc.verify.checking': 'AI 성우({name})로 전환했어요 · 키 확인 중…',
+      'tc.verify.badKey': '키가 맞지 않아요 · 타입캐스트 API 키를 다시 확인해 주세요',
+      'tc.verify.net': 'AI 성우({name})로 전환했어요 · 연결 확인은 못 했어요',
       'tc.voice.seohyeon.name': '서현', 'tc.voice.seohyeon.sub': '여 · 아나운서',
       'tc.voice.kangil.name': '강일', 'tc.voice.kangil.sub': '남 · 아나운서',
       'tc.voice.seungjae.name': '승재', 'tc.voice.seungjae.sub': '남 · 뉴스 아나운서',
@@ -1382,6 +1396,12 @@
       'tc.key.off': 'No key · Using device voice', 'tc.key.on': 'Verified · AI voice ready', 'tc.key.inherited': 'Verified · Imported the key saved in the DaeshinMalhae app',
       'tc.saved': 'Typecast key saved · AI voice on', 'tc.deleted': 'Typecast key deleted · Broadcasting with the device voice',
       'tc.empty': 'Paste your Typecast key', 'tc.noKeySaved': 'No saved Typecast key',
+      'tc.key.bad': 'Key check failed · Please check the key again',
+      'tc.switched': 'Switched to AI voice ({name})',
+      'tc.switched.remain': 'Switched to AI voice ({name}) · {n} characters left',
+      'tc.verify.checking': 'Switched to AI voice ({name}) · checking key…',
+      'tc.verify.badKey': 'Key not accepted · Please check your Typecast API key',
+      'tc.verify.net': 'Switched to AI voice ({name}) · Could not check the connection',
       'tc.voice.seohyeon.name': 'Seohyeon', 'tc.voice.seohyeon.sub': 'Female · Announcer',
       'tc.voice.kangil.name': 'Kangil', 'tc.voice.kangil.sub': 'Male · Announcer',
       'tc.voice.seungjae.name': 'Seungjae', 'tc.voice.seungjae.sub': 'Male · News announcer',
@@ -1511,6 +1531,12 @@
       'tc.key.off': 'キーなし · 端末の音声を使用', 'tc.key.on': '認証済み · AI 音声が使えます', 'tc.key.inherited': '認証済み・隣のアプリ「DaeshinMalhae」に保存されたキーを引き継ぎました',
       'tc.saved': 'タイプキャストのキーを保存しました・AI 音声 ON', 'tc.deleted': 'タイプキャストのキーを削除しました・端末の音声で放送します',
       'tc.empty': 'タイプキャストのキーを貼り付けてください', 'tc.noKeySaved': '保存されたタイプキャストのキーがありません',
+      'tc.key.bad': 'キー確認に失敗 · キーをもう一度確認してください',
+      'tc.switched': 'AI 音声（{name}）に切り替えました',
+      'tc.switched.remain': 'AI 音声（{name}）に切り替えました · 残り {n} 文字',
+      'tc.verify.checking': 'AI 音声（{name}）に切り替えました · キーを確認中…',
+      'tc.verify.badKey': 'キーが正しくありません · タイプキャストの API キーをもう一度確認してください',
+      'tc.verify.net': 'AI 音声（{name}）に切り替えました · 接続を確認できませんでした',
       'tc.voice.seohyeon.name': 'ソヒョン', 'tc.voice.seohyeon.sub': '女性・アナウンサー',
       'tc.voice.kangil.name': 'カンイル', 'tc.voice.kangil.sub': '男性・アナウンサー',
       'tc.voice.seungjae.name': 'スンジェ', 'tc.voice.seungjae.sub': '男性・ニュースアナ',
@@ -1640,6 +1666,12 @@
       'tc.key.off': '无密钥 · 使用设备语音', 'tc.key.on': '已认证 · 可使用 AI 配音', 'tc.key.inherited': '已认证 · 已沿用同站应用「DaeshinMalhae」保存的密钥',
       'tc.saved': '已保存 Typecast 密钥 · AI 配音已开启', 'tc.deleted': '已删除 Typecast 密钥 · 将使用设备语音播放',
       'tc.empty': '请粘贴 Typecast 密钥', 'tc.noKeySaved': '没有已保存的 Typecast 密钥',
+      'tc.key.bad': '密钥验证失败 · 请重新检查密钥',
+      'tc.switched': '已切换到 AI 配音（{name}）',
+      'tc.switched.remain': '已切换到 AI 配音（{name}）· 剩余 {n} 字',
+      'tc.verify.checking': '已切换到 AI 配音（{name}）· 正在验证密钥…',
+      'tc.verify.badKey': '密钥无效 · 请重新检查 Typecast API 密钥',
+      'tc.verify.net': '已切换到 AI 配音（{name}）· 未能确认连接',
       'tc.voice.seohyeon.name': '瑞贤', 'tc.voice.seohyeon.sub': '女 · 播音员',
       'tc.voice.kangil.name': '康一', 'tc.voice.kangil.sub': '男 · 播音员',
       'tc.voice.seungjae.name': '承宰', 'tc.voice.seungjae.sub': '男 · 新闻播音员',
@@ -2681,7 +2713,7 @@
     'readyBanner', 'readyClip', 'aiVoiceGrid', 'deviceVoiceRow', 'voiceSelect', 'voiceRefreshBtn', 'voiceStatus', 'statusPill', 'statusText',
     'nowReading', 'playBtn', 'playLabel', 'pauseBtn', 'pauseLabel', 'stopBtn', 'rateSlider', 'rateValue',
     'repeatHint', 'superPanel', 'superBadge', 'superLangNote', 'stSpeakerGrid', 'stUrlInput', 'stCheckBtn', 'stStatus',
-    'tcPanel', 'tcBadge', 'tcBadgeText', 'tcVoiceGrid', 'tcKeyBtn', 'tcStatus', 'tcSection', 'tcKeyState', 'tcKeyInput', 'tcKeyPeek', 'tcKeySave', 'tcKeyDelete',
+    'tcPanel', 'tcBadge', 'tcBadgeText', 'tcVoiceGrid', 'tcKeyBtn', 'tcStatus', 'tcSection', 'tcKeyState', 'tcKeyInput', 'tcKeyPeek', 'tcKeySave', 'tcKeyDelete', 'tcKeyMsg',
     'keyBtn', 'keyBtnText', 'alertBox', 'alertMsg', 'keySheet', 'keySheetClose', 'keyState', 'keyStateText',
     'keyInput', 'peekBtn', 'keySaveBtn', 'keyTestBtn', 'keyDeleteBtn', 'keyTestResult', 'modelSelect',
     'modelListBtn', 'modelHint', 'toast'];
@@ -2700,12 +2732,14 @@
     superBadgeKind: 'warn',
     voiceAuto: true,
     tcInherited: false,
+    tcKeyBad: false,
     model: 'auto',
     tab: 'tab1',
     status: { kind: 'idle', key: 'status.idle' }
   };
   var toastTimer = 0;
   var voicePollTimer = 0;
+  var tcKeyCheckSeq = 0;
 
   /* ---------- 목소리 선택 (원하는 대로: 타입캐스트 AI 성우 · Supertonic 무제한 · 기기 음성) ---------- */
   /* 저장된 값이 알 수 없는 값(예전 AI 보이스 값 포함)이면 빈 값으로 돌려준다 */
@@ -2857,9 +2891,10 @@
   /* 타입캐스트 키·보이스 상태 표시 (목소리 카드 패널 + 설정 시트) */
   function updateTcUI() {
     var ok = !!getTcKey();
+    var bad = ok && state.tcKeyBad;
     if (el.tcKeyState) {
-      el.tcKeyState.textContent = ok ? (state.tcInherited ? t('tc.key.inherited') : t('tc.key.on')) : t('tc.key.off');
-      el.tcKeyState.className = 'tc-badge ' + (ok ? 'tc-badge--on' : 'tc-badge--off');
+      el.tcKeyState.textContent = !ok ? t('tc.key.off') : (bad ? t('tc.key.bad') : (state.tcInherited ? t('tc.key.inherited') : t('tc.key.on')));
+      el.tcKeyState.className = 'tc-badge ' + (!ok ? 'tc-badge--off' : (bad ? 'tc-badge--bad' : 'tc-badge--on'));
     }
     if (el.tcBadgeText) el.tcBadgeText.textContent = ok ? t('tc.badge.on') : t('tc.badge.need');
     if (el.tcBadge) el.tcBadge.className = ok ? 'badge ok' : 'badge warn';
@@ -2875,6 +2910,66 @@
         el.tcStatus.className = 'voice-status is-warn';
       }
     }
+  }
+
+  /* 저장 직후 tcSection 안에 보여 주는 키 저장·확인 결과 문구 */
+  function setTcKeyMsg(text, kind) {
+    if (!el.tcKeyMsg) return;
+    if (!text) {
+      el.tcKeyMsg.hidden = true;
+      el.tcKeyMsg.textContent = '';
+      el.tcKeyMsg.className = 'tc-key-msg';
+      return;
+    }
+    el.tcKeyMsg.hidden = false;
+    el.tcKeyMsg.textContent = text;
+    el.tcKeyMsg.className = 'tc-key-msg' + (kind ? ' is-' + kind : '');
+  }
+
+  function tcFormatNum(n) {
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  /* 저장한 타입캐스트 키가 실제로 통하는지 구독 조회 API로 확인한다 (글자 수를 깎지 않는다) */
+  function verifyTcKey(key, voiceName) {
+    var seq = ++tcKeyCheckSeq;
+    var switched = t('tc.switched', { name: voiceName });
+    toast(switched);
+    setTcKeyMsg(t('tc.verify.checking', { name: voiceName }), '');
+    return withTimeout(fetch(TC_SUB_URL, {
+      method: 'GET',
+      headers: { 'X-API-KEY': key },
+      cache: 'no-store'
+    }), 8000).then(readResponse).then(function (res) {
+      if (seq !== tcKeyCheckSeq || getTcKey() !== key) return;
+      if (res.ok) {
+        state.tcKeyBad = false;
+        var c = res.json && res.json.credits;
+        var remain = null;
+        if (c && typeof c.plan_credits === 'number' && typeof c.used_credits === 'number') {
+          remain = Math.max(0, c.plan_credits - c.used_credits);
+        }
+        var msg = remain === null ? switched : t('tc.switched.remain', { name: voiceName, n: tcFormatNum(remain) });
+        toast(msg);
+        setTcKeyMsg(msg, 'hi');
+        updateTcUI();
+      } else if (res.status === 401 || res.status === 403) {
+        state.tcKeyBad = true;
+        var bad = t('tc.verify.badKey');
+        toast(bad);
+        setTcKeyMsg(bad, 'err');
+        updateTcUI();
+      } else {
+        var cant = t('tc.verify.net', { name: voiceName });
+        toast(cant);
+        setTcKeyMsg(cant, 'warn');
+      }
+    }, function () {
+      if (seq !== tcKeyCheckSeq || getTcKey() !== key) return;
+      var cant = t('tc.verify.net', { name: voiceName });
+      toast(cant);
+      setTcKeyMsg(cant, 'warn');
+    });
   }
 
   /* Supertonic이 현재 언어를 지원하지 않을 때(중국어) 안내문을 보여 준다 */
@@ -2994,6 +3089,7 @@
 
   function openKeySheet(message) {
     el.keySheet.hidden = false;
+    setTcKeyMsg('', '');
     updateKeyUI();
     el.keyInput.value = '';
     el.keyTestResult.hidden = true;
@@ -4617,16 +4713,17 @@
           el.tcKeyPeek.setAttribute('aria-pressed', 'false');
         }
         tcClearCache();
-        // 사용자가 직접 목소리를 고른 적이 없으면 타입캐스트 AI 성우(서현)를 기본으로 켠다
-        if (lsGet(LS.voiceManual) !== '1') {
-          state.voiceAuto = false;
-          lsSet(LS.aiVoice, VOICE_TYPECAST);
-          if (!tcVoiceById(trim(lsGet(LS.tcVoice)))) lsSet(LS.tcVoice, TC_DEFAULT_VOICE);
-        }
+        // 키를 저장하면 전에 목소리를 직접 골랐든 말든 항상 타입캐스트 AI 성우(기본 서현)로 바로 전환한다
+        state.voiceAuto = false;
+        state.tcKeyBad = false;
+        lsSet(LS.aiVoice, VOICE_TYPECAST);
+        if (!tcVoiceById(trim(lsGet(LS.tcVoice)))) lsSet(LS.tcVoice, TC_DEFAULT_VOICE);
         renderVoiceCards();
         renderTcVoices();
         syncVoiceUI();
-        toast(t('tc.saved'));
+        updateTcUI();
+        updateVoiceStatus();
+        verifyTcKey(v, t('tc.voice.' + currentTcVoice() + '.name'));
       });
     }
     if (el.tcKeyDelete) {
@@ -4638,8 +4735,11 @@
         var inhNow = trim(lsGet(LS.tcInherit));
         lsSet(LS.tcInherited, inhNow || '__off__');
         state.tcInherited = false;
+        state.tcKeyBad = false;
+        tcKeyCheckSeq++;
         el.tcKeyInput.value = '';
         tcClearCache();
+        setTcKeyMsg('', '');
         updateTcUI();
         updateVoiceStatus();
         toast(t('tc.deleted'));
@@ -4851,6 +4951,7 @@
     renderStSpeakers();
     renderTcVoices();
     updateTcUI();
+    setTcKeyMsg('', '');
     renderVoiceOptions();        // 새 언어권의 기기 음성을 우선 순위로 다시 정렬
     renderSaved();
     onScriptInput();
