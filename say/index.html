@@ -174,10 +174,11 @@
   .voice-box.is-ai .voice-status::before{background:var(--teal);box-shadow:0 0 0 3px rgba(13,148,136,.14)}
   .voice-box.voice-box--off .voice-chips{opacity:.62}
   .voice-chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  .voice-chips--mac{margin-top:5px;grid-template-columns:repeat(4,minmax(0,1fr))}
   .vchip{min-width:0;display:inline-flex;align-items:center;justify-content:center;height:29px;padding:0 4px;border:1px solid rgba(255,255,255,.95);border-radius:999px;background:rgba(255,255,255,.78);box-shadow:0 2px 6px rgba(23,96,128,.07);font-size:11.5px;font-weight:700;color:var(--ink-2);letter-spacing:-.03em;white-space:nowrap;transition:.15s}
   .vchip:active{transform:scale(.96)}
   .vchip.is-on{background:var(--grad);border-color:transparent;color:#fff;font-weight:800;box-shadow:0 6px 14px rgba(2,132,199,.26)}
-  @media (min-width:480px){.voice-chips{grid-template-columns:repeat(6,minmax(0,1fr))}}
+  @media (min-width:480px){.voice-chips{grid-template-columns:repeat(6,minmax(0,1fr))}.voice-chips--mac{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
   .sub-actions{display:flex;gap:8px;margin-top:8px}
   .btn-tonal{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;height:44px;padding:0 8px;border:1px solid rgba(255,255,255,.95);border-radius:14px;background:rgba(255,255,255,.70);box-shadow:0 2px 8px rgba(23,96,128,.07);font-size:13px;font-weight:700;color:var(--ink-2);letter-spacing:-.02em;white-space:nowrap;transition:.15s}
@@ -410,17 +411,21 @@
           <span class="voice-label">목소리</span>
           <span id="voiceStatus" class="voice-status">기기 음성</span>
         </div>
-        <div id="voiceChips" class="voice-chips" role="group" aria-label="목소리 선택">
-          <button class="vchip is-on" type="button" data-voice="auto" aria-pressed="true">자동</button>
-          <button class="vchip" type="button" data-voice="brightF" aria-pressed="false">여·밝음</button>
-          <button class="vchip" type="button" data-voice="brightM" aria-pressed="false">남·밝음</button>
-          <button class="vchip" type="button" data-voice="calmF" aria-pressed="false">여·차분</button>
-          <button class="vchip" type="button" data-voice="deepM" aria-pressed="false">남·진중</button>
-          <button class="vchip" type="button" data-voice="device" aria-pressed="false">기기 음성</button>
-          <button class="vchip" type="button" data-voice="stF1" aria-pressed="false">맥·여1</button>
-          <button class="vchip" type="button" data-voice="stM1" aria-pressed="false">맥·남1</button>
-          <button class="vchip" type="button" data-voice="stF2" aria-pressed="false">맥·여2</button>
-          <button class="vchip" type="button" data-voice="stM2" aria-pressed="false">맥·남2</button>
+        <div id="voiceChips" class="voice-chips-wrap" role="group" aria-label="목소리 선택">
+          <div class="voice-chips">
+            <button class="vchip is-on" type="button" data-voice="auto" aria-pressed="true">자동</button>
+            <button class="vchip" type="button" data-voice="brightF" aria-pressed="false">여·밝음</button>
+            <button class="vchip" type="button" data-voice="brightM" aria-pressed="false">남·밝음</button>
+            <button class="vchip" type="button" data-voice="calmF" aria-pressed="false">여·차분</button>
+            <button class="vchip" type="button" data-voice="deepM" aria-pressed="false">남·진중</button>
+            <button class="vchip" type="button" data-voice="device" aria-pressed="false">기기 음성</button>
+          </div>
+          <div class="voice-chips voice-chips--mac">
+            <button class="vchip" type="button" data-voice="stF1" aria-pressed="false">맥·여1</button>
+            <button class="vchip" type="button" data-voice="stM1" aria-pressed="false">맥·남1</button>
+            <button class="vchip" type="button" data-voice="stF2" aria-pressed="false">맥·여2</button>
+            <button class="vchip" type="button" data-voice="stM2" aria-pressed="false">맥·남2</button>
+          </div>
         </div>
       </div>
       <button id="speakBtn" class="btn-primary btn-speak" type="button" aria-pressed="false">
@@ -1138,14 +1143,53 @@
     if (token === tc.playToken) { setTtsLoading(false); speakNow(rec.text, rec.tone); }
   }
 
+  /* 맥북 Supertonic 3 공용 캐시 로더 (말하기·음성 보내기·영상 카드 공용) */
+  function stCacheKey(text) {
+    var chip = TC_VOICE_CHIPS[state.voiceSel] || TC_VOICE_CHIPS.stF1;
+    return 'st\u241f' + getStUrl() + '\u241f' + (chip.stVoice || 'F1') + '\u241f' + trim(text);
+  }
+
+  function stFetchRec(text) {
+    text = trim(text);
+    var chip = TC_VOICE_CHIPS[state.voiceSel] || TC_VOICE_CHIPS.stF1;
+    var stVoice = chip.stVoice || 'F1';
+    var base = getStUrl();
+    var cacheKey = stCacheKey(text);
+    var existing = tc.cache[cacheKey];
+    if (existing && (existing.status === 'ready' || existing.status === 'pending')) return existing;
+
+    var rec = { key: cacheKey, text: text, status: 'pending', arrayBuffer: null, audioBuffer: null, blobUrl: '', promise: null };
+    tc.cache[cacheKey] = rec;
+    var controller = (typeof AbortController === 'function') ? new AbortController() : null;
+    var timer = setTimeout(function () { if (controller) try { controller.abort(); } catch (e) {} }, 35000);
+    rec.promise = fetch(base + '/v1/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
+      body: JSON.stringify({ text: text, voice: stVoice, lang: 'ko', speed: 1.0, response_format: 'wav' }),
+      signal: controller ? controller.signal : undefined
+    }).then(function (res) {
+      clearTimeout(timer);
+      if (!res || !res.ok) throw new Error('super http ' + (res ? res.status : 0));
+      return res.arrayBuffer();
+    }).then(function (buf) {
+      if (!buf || !buf.byteLength) throw new Error('super empty');
+      rec.arrayBuffer = buf;
+      rec.blobUrl = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+      rec.status = 'ready';
+      return rec;
+    }, function (err) {
+      clearTimeout(timer);
+      rec.status = 'error';
+      if (tc.cache[cacheKey] === rec) { try { delete tc.cache[cacheKey]; } catch (e) {} }
+      throw err;
+    });
+    return rec;
+  }
+
   /* 맥북 Supertonic 3 (고정 주소 ngrok · 무료 무제한) 재생 */
   function speakWithSupertonic(text, toneKey) {
     text = trim(text);
     if (!text) { toast('읽을 문장이 없어요'); return; }
-    var chip = TC_VOICE_CHIPS[state.voiceSel] || TC_VOICE_CHIPS.stF1;
-    var stVoice = chip.stVoice || 'F1';
-    var base = getStUrl();
-    var cacheKey = 'st\u241f' + base + '\u241f' + stVoice + '\u241f' + text;
     tcUnlockAudio();
     var myToken = ++tc.playToken;
 
@@ -1175,31 +1219,16 @@
       setSpeaking(true);
     }
 
-    var cached = tc.cache[cacheKey];
-    if (cached && cached.blobUrl) {
-      playUrl(cached.blobUrl);
+    var rec = stFetchRec(text);
+    if (rec && rec.status === 'ready' && rec.blobUrl) {
+      playUrl(rec.blobUrl);
       return;
     }
-
     setTtsLoading(true);
-    var controller = (typeof AbortController === 'function') ? new AbortController() : null;
-    var timer = setTimeout(function () { if (controller) try { controller.abort(); } catch (e) {} }, 35000);
-    fetch(base + '/v1/tts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
-      body: JSON.stringify({ text: text, voice: stVoice, lang: 'ko', speed: 1.0, response_format: 'wav' }),
-      signal: controller ? controller.signal : undefined
-    }).then(function (res) {
-      clearTimeout(timer);
-      if (!res || !res.ok) throw new Error('super http ' + (res ? res.status : 0));
-      return res.blob();
-    }).then(function (blob) {
-      if (!blob || !blob.size) throw new Error('super empty');
-      var url = URL.createObjectURL(blob);
-      tc.cache[cacheKey] = { status: 'ready', blobUrl: url };
-      playUrl(url);
-    }).catch(function () {
-      clearTimeout(timer);
+    rec.promise.then(function (r) {
+      if (myToken !== tc.playToken) return;
+      playUrl(r.blobUrl);
+    }, function () {
       if (myToken !== tc.playToken) return;
       setTtsLoading(false);
       toast('맥북 음성 서버 연결이 안 돼요 · 기기 음성으로 읽을게요');
@@ -1748,11 +1777,29 @@
   function shareVoice() {
     var text = trim(el.resultText.value);
     if (!text) { toast('보낼 문장이 없어요'); return; }
-    if (!getTcKey() || isDeviceVoice()) {
-      toast('AI 성우 목소리를 선택하면 음성 파일로 보낼 수 있어요');
+    if (shareBusy.voice) return;
+    if (isSuperVoice()) {
+      var stRec = stFetchRec(text);
+      if (stRec && stRec.status === 'ready' && stRec.arrayBuffer) {
+        if (state.speaking || state.ttsLoading) stopSpeaking();
+        shareVoiceFile(stRec);
+        return;
+      }
+      setShareBusy('voice', true);
+      stRec.promise.then(function (r) {
+        setShareBusy('voice', false);
+        if (state.speaking || state.ttsLoading) stopSpeaking();
+        if (r && r.arrayBuffer) shareVoiceFile(r);
+      }, function () {
+        setShareBusy('voice', false);
+        toast('맥북 음성 서버 연결이 안 돼요 · 잠시 후 다시 시도해 주세요');
+      });
       return;
     }
-    if (shareBusy.voice) return;
+    if (!getTcKey() || isDeviceVoice()) {
+      toast('AI 성우나 맥북 목소리를 선택하면 음성 파일로 보낼 수 있어요');
+      return;
+    }
     var toneKey = state.curTone;
     var voiceId = tcVoiceIdFor(toneKey, state.voiceSel);
     var key = tcCacheKey(text, toneKey, voiceId);
@@ -2327,12 +2374,31 @@
     if (videoShare.readyFile) { sendPreparedVideo(); return; }
     var text = trim(el.resultText.value);
     if (!text) { toast('보낼 문장이 없어요'); return; }
-    if (!getTcKey() || isDeviceVoice()) {
-      toast('AI 성우 목소리를 선택하면 영상 카드로 만들 수 있어요');
-      return;
-    }
     if (!videoSupport()) {
       toast('이 기기에서는 영상 만들기를 지원하지 않아 음성/카드를 따로 보내 주세요');
+      return;
+    }
+    if (isSuperVoice()) {
+      if (state.speaking || state.ttsLoading) stopSpeaking();
+      videoShare.readyFile = null;
+      var stRec = stFetchRec(text);
+      if (stRec && stRec.status === 'ready' && stRec.arrayBuffer) {
+        setVideoBusy(true);
+        startVideoRecording(stRec);
+        return;
+      }
+      setVideoBusy(true);
+      stRec.promise.then(function (r) {
+        if (!r || !r.arrayBuffer) { setVideoBusy(false); toast('맥북 음성으로 영상 카드를 만들지 못했어요'); return; }
+        startVideoRecording(r);
+      }, function () {
+        setVideoBusy(false);
+        toast('맥북 음성 서버 연결이 안 돼요 · 잠시 후 다시 시도해 주세요');
+      });
+      return;
+    }
+    if (!getTcKey() || isDeviceVoice()) {
+      toast('AI 성우나 맥북 목소리를 선택하면 영상 카드로 만들 수 있어요');
       return;
     }
     if (state.speaking || state.ttsLoading) stopSpeaking();
