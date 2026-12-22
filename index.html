@@ -3846,7 +3846,7 @@
     };
     var p = withTimeout(fetch(superBase() + '/v1/tts', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
       body: JSON.stringify(body)
     }), 45000).then(function (res) {
       if (!res || !res.ok) throw new Error('super http ' + (res ? res.status : 0));
@@ -4453,7 +4453,7 @@
       el.stStatus.textContent = t('voice.super.status.checking');
       el.stStatus.className = 'voice-status';
     }
-    return withTimeout(fetch(base + '/v1/health', { method: 'GET', cache: 'no-store' }), 4000)
+    return withTimeout(fetch(base + '/v1/health', { method: 'GET', cache: 'no-store', headers: { 'ngrok-skip-browser-warning': 'true' } }), 4000)
       .then(function (res) {
         var ok = res && typeof res.status === 'number' && res.status < 500;
         setSuperReady(ok);
