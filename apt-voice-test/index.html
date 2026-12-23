@@ -13,9 +13,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="아파트보이스">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22%EC%95%84%ED%8C%8C%ED%8A%B8%EB%B3%B4%EC%9D%B4%EC%8A%A4%20%ED%85%8C%EC%8A%A4%ED%8A%B8%22%2C%22short_name%22%3A%22%EC%95%84%ED%8C%8C%ED%8A%B8%EB%B3%B4%EC%9D%B4%EC%8A%A4%22%2C%22display%22%3A%22standalone%22%7D">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
   :root{
     color-scheme: light;
@@ -508,7 +508,7 @@
 </style>
 </head>
 <body>
-<div style="padding:10px 16px;background:#e0f2fe;color:#164e63;font-size:14px;text-align:center">아이폰 테스트 버전 · Safari 공유 → 홈 화면에 추가<br>대신말해 방송용 서버는 아직 연결 전입니다. 기존 기기 음성도 사용할 수 있어요.</div>
+<div style="padding:10px 16px;background:#e0f2fe;color:#164e63;font-size:14px;text-align:center">아이폰 테스트 버전 · Safari 공유 → 홈 화면에 추가<br>② 음성 송출에서 대신말해 AI 음성을 선택하세요. 인터넷 연결이 필요합니다.</div>
 <div class="app">
 
   <header class="hdr">
@@ -5198,7 +5198,7 @@
 <script>
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', function () {
-    Promise.resolve().catch(function () {});
+    navigator.serviceWorker.register('./sw.js').catch(function () {});
   });
 }
 </script>
