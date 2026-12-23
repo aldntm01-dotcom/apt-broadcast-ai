@@ -10,8 +10,8 @@
 <title>대신말해</title>
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <script type="module" crossorigin src="./assets/index-DDimNzR4.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-cZ8j3pIt.css">
+  <script type="module" crossorigin src="./assets/index-BfwYcnOK.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-W6gv9I7W.css">
 </head>
 <body>
 <div class="app">
@@ -137,6 +137,24 @@
         <span class="edit-tip">마음에 안 들면 고쳐도 돼요</span>
         <span id="charCount" class="char-count">0자 / 300자</span>
       </div>
+      <!-- 움직이는 고양이 짤 카드 — 문장을 바로 얹어 실시간 미리보기 -->
+      <div class="cat-prev-wrap">
+        <div class="cat-prev" id="catPrevBox" data-tone="comic" aria-label="움직이는 고양이 카드 미리보기">
+          <img id="catPrevImg" class="cat-prev-media" alt="" draggable="false">
+          <video id="catPrevVideo" class="cat-prev-media cat-prev-video" autoplay loop muted playsinline preload="auto" aria-hidden="true"></video>
+          <div class="cat-prev-panel" id="catPrevPanel">
+            <div class="cat-prev-head">
+              <span class="cat-prev-logo" aria-hidden="true">
+                <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" rx="15" fill="#3182F6"/><rect x="11" y="12" width="42" height="33" rx="12" fill="#fff"/><path d="M22 42.5 17.5 54 31 44.5Z" fill="#fff"/><circle cx="23" cy="28.5" r="3.3" fill="#3182F6"/><circle cx="32" cy="28.5" r="3.3" fill="#4E97F7"/><circle cx="41" cy="28.5" r="3.3" fill="#84B3FC"/></svg>
+              </span>
+              <span class="cat-prev-brand">대신<span class="cat-prev-brand-x">말해</span></span>
+              <span class="cat-prev-badge" id="catPrevBadge"></span>
+            </div>
+            <div class="cat-prev-text" id="catPrevText"></div>
+          </div>
+        </div>
+        <p class="cat-prev-note">고양이가 살아 움직여요 · 아래에서 카드·영상으로 보내요</p>
+      </div>
       <div class="voice-box" id="voiceBox">
         <div class="voice-head">
           <span class="voice-label">목소리</span>
@@ -174,8 +192,8 @@
       </div>
       <div class="bg-box" id="bgBox">
         <div class="bg-head">
-          <span class="bg-label">카드 배경</span>
-          <span id="bgStatus" class="bg-status">톤에 맞춰 자동 · 코믹</span>
+          <span class="bg-label">고양이 짤 배경</span>
+          <span id="bgStatus" class="bg-status">자동 · 코믹 고양이 짤</span>
         </div>
         <div id="bgChips" class="bg-chips" role="group" aria-label="카드 배경 선택"></div>
       </div>
