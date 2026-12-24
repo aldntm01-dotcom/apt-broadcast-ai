@@ -205,6 +205,18 @@
   #onairCard .controls .btn-primary{height:48px;font-size:14px}
   #onairCard .controls .btn-tonal,#onairCard .controls .btn-outline{height:48px}
   #onairCard .ios-hint{margin-top:10px}
+  /* 방송 송출 카드 아래 보조 도구: 차임벨 토글 + 스피커 선택 */
+  .onair-extra{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:10px}
+  .chime-row{position:relative;flex:1 1 180px;min-width:0;display:flex;align-items:center;gap:8px;min-height:40px;padding:7px 11px;border-radius:13px;background:rgba(2,132,199,.07);border:1px solid rgba(255,255,255,.7);cursor:pointer;font-size:12px;font-weight:700;color:var(--ink-2);letter-spacing:-.01em;line-height:1.3;transition:.15s}
+  .chime-row input{position:absolute;opacity:0;pointer-events:none}
+  .chime-switch{position:relative;flex:none;width:34px;height:20px;border-radius:999px;background:rgba(23,96,128,.22);transition:background .16s}
+  .chime-switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(23,96,128,.25);transition:transform .16s}
+  .chime-row input:checked + .chime-switch{background:#0EA5E9}
+  .chime-row input:checked + .chime-switch::after{transform:translateX(14px)}
+  .chime-row input:focus-visible + .chime-switch{outline:3px solid rgba(2,132,199,.40);outline-offset:2px}
+  .speaker-btn{flex:none;height:40px;padding:0 11px;border-radius:13px;font-size:12px;letter-spacing:-.01em}
+  @media (pointer:coarse){.chime-row,.speaker-btn{min-height:44px}}
+  @media (max-width:360px){.chime-row{flex-basis:100%}.speaker-btn{flex:1}}
   #optionCard .slider-head{margin-top:0}
   #optionCard .repeat{margin-top:11px}
   .voice-pick{padding-top:2px}
@@ -785,6 +797,15 @@
           </div>
         </div>
 
+        <div class="onair-extra">
+          <label class="chime-row" for="chimeToggle">
+            <input id="chimeToggle" type="checkbox" checked>
+            <span class="chime-switch" aria-hidden="true"></span>
+            <span class="chime-label" data-i18n="chime.label">시작·종료 차임벨(딩동댕)</span>
+          </label>
+          <button id="speakerBtn" class="btn-outline speaker-btn" type="button" title="오디오 출력(스피커) 선택" aria-label="오디오 출력(스피커) 선택" data-i18n-title="speaker.title" data-i18n-aria="speaker.aria"><span data-i18n="speaker.label">🔊 스피커 선택</span></button>
+        </div>
+
         <p class="hint ios-hint" data-i18n-html="ios.hint">아이폰에서는 <b>[▶ 방송 시작]</b>을 누른 뒤에 소리가 납니다. Supertonic 무제한 음성은 컴퓨터에서 서버를 켜면 무료로 들을 수 있습니다. 화면을 잠그거나 다른 앱으로 넘어가면 방송이 멈추니, 방송하는 동안은 화면을 켜 두세요.</p>
       </div>
 
@@ -1054,6 +1075,7 @@
     stSpeaker: 'aptBcast.stSpeaker',
     stUrl: 'aptBcast.stUrl',
     repeat: 'aptBroadcastAi.repeat.v1',
+    chime: 'aptBroadcastAi.chime.v1',
     superBase: 'aptBroadcastAi.supertonicBase.v1',
     aptName: 'aptBcast.aptName',
     lang: 'aptBroadcastAi.lang.v1',
@@ -1258,7 +1280,11 @@
       'send.title': '방송내용', 'send.tip': '이곳에서 바로 고치면 ① 방송 작성의 문구도 함께 바뀝니다. 글자 수 · 예상 시간도 바로 반영됩니다.',
       'ready.banner': '방송 문구가 확정되었습니다.', 'back.write': '← 문구 작성으로', 'tab3.link': '예문/기록 보기', 'onair.title': '방송 송출',
       'status.idle': '대기 중', 'status.loading': '준비 중', 'status.cloudLoading': '음성 불러오는 중…', 'status.playing': '방송 중', 'status.paused': '일시정지',
-      'status.repeatWait': '반복 대기', 'status.ended': '방송 끝', 'status.noSpeech': '음성 미지원', 'status.speechError': '음성 오류',
+      'status.repeatWait': '반복 대기', 'status.ended': '방송 끝', 'status.noSpeech': '음성 미지원', 'status.speechError': '음성 오류', 'status.chime': '차임벨 재생 중…',
+      'chime.label': '시작·종료 차임벨(딩동댕)',
+      'speaker.label': '🔊 스피커 선택', 'speaker.aria': '오디오 출력(스피커) 선택', 'speaker.title': '오디오 출력(스피커) 선택',
+      'speaker.applied': '출력 기기를 바꿨어요.', 'speaker.noSink': '이 브라우저에서는 선택한 기기로 출력을 바꿀 수 없어요.',
+      'speaker.fail': '이 브라우저에서는 출력 선택 창을 직접 열 수 없어요. 아이폰 제어센터 오른쪽 위 오디오 아이콘(또는 음량 버튼)에서 iPhone 스피커를 선택해 주세요.',
       'btn.play': '▶ 방송 시작', 'btn.playing': '▶ 방송 중', 'btn.play.title': '방송 시작 (Ctrl/⌘ + Enter)',
       'btn.pause': '일시정지', 'btn.resume': '계속 듣기', 'btn.pause.title': '일시정지 / 이어 듣기', 'btn.stop': '■ 정지', 'btn.stop.title': '정지 (Esc)',
       'ios.hint': '아이폰에서는 <b>[▶ 방송 시작]</b>을 누른 뒤에 소리가 납니다. Supertonic 무제한 음성은 컴퓨터에서 서버를 켜면 무료로 들을 수 있습니다. 화면을 잠그거나 다른 앱으로 넘어가면 방송이 멈추니, 방송하는 동안은 화면을 켜 두세요.',
@@ -1414,7 +1440,11 @@
       'send.title': 'Announcement', 'send.tip': 'Edits here also update the script on ① Write. Character count and estimated time update instantly.',
       'ready.banner': 'The script is confirmed.', 'back.write': '← Back to Write', 'tab3.link': 'Open Library', 'onair.title': 'Broadcast',
       'status.idle': 'Standby', 'status.loading': 'Preparing', 'status.cloudLoading': 'Loading voice…', 'status.playing': 'On air', 'status.paused': 'Paused',
-      'status.repeatWait': 'Repeat wait', 'status.ended': 'Finished', 'status.noSpeech': 'No voice support', 'status.speechError': 'Voice error',
+      'status.repeatWait': 'Repeat wait', 'status.ended': 'Finished', 'status.noSpeech': 'No voice support', 'status.speechError': 'Voice error', 'status.chime': 'Playing chime…',
+      'chime.label': 'Start · End chime (ding-dong-dang)',
+      'speaker.label': '🔊 Speaker', 'speaker.aria': 'Choose audio output (speaker)', 'speaker.title': 'Choose audio output (speaker)',
+      'speaker.applied': 'Output device changed.', 'speaker.noSink': "This browser can't switch the output to the selected device.",
+      'speaker.fail': "This browser can't open the output picker. On iPhone, open Control Center, tap the audio icon (top right) and choose the iPhone speaker.",
       'btn.play': '▶ Start Broadcast', 'btn.playing': '▶ On Air', 'btn.play.title': 'Start broadcast (Ctrl/⌘ + Enter)',
       'btn.pause': 'Pause', 'btn.resume': 'Resume', 'btn.pause.title': 'Pause / Resume', 'btn.stop': '■ Stop', 'btn.stop.title': 'Stop (Esc)',
       'ios.hint': 'On iPhone, sound plays after you tap <b>[▶ Start Broadcast]</b>. Unlimited Supertonic voices are free when the Supertonic server is running on a computer. The broadcast stops if you lock the screen or switch apps, so keep the screen on while broadcasting.',
@@ -1570,7 +1600,11 @@
       'send.title': '放送内容', 'send.tip': 'ここで直接直すと、① 放送作成の文面も一緒に変わります。文字数・予想時間もすぐに反映されます。',
       'ready.banner': '放送文が確定しました。', 'back.write': '← 文面作成へ', 'tab3.link': '例文・記録を見る', 'onair.title': '放送送出',
       'status.idle': '待機中', 'status.loading': '準備中', 'status.cloudLoading': '音声を読み込み中…', 'status.playing': '放送中', 'status.paused': '一時停止',
-      'status.repeatWait': '繰り返し待機', 'status.ended': '放送終了', 'status.noSpeech': '音声非対応', 'status.speechError': '音声エラー',
+      'status.repeatWait': '繰り返し待機', 'status.ended': '放送終了', 'status.noSpeech': '音声非対応', 'status.speechError': '音声エラー', 'status.chime': 'チャイム再生中…',
+      'chime.label': '開始・終了チャイム（ディンドンダン）',
+      'speaker.label': '🔊 スピーカー選択', 'speaker.aria': '音声出力（スピーカー）を選択', 'speaker.title': '音声出力（スピーカー）を選択',
+      'speaker.applied': '出力機器を変更しました。', 'speaker.noSink': 'このブラウザでは選択した機器に出力を切り替えられません。',
+      'speaker.fail': 'このブラウザでは出力選択画面を開けません。iPhoneのコントロールセンター右上のオーディオアイコン（または音量ボタン）から「iPhone」スピーカーを選択してください。',
       'btn.play': '▶ 放送開始', 'btn.playing': '▶ 放送中', 'btn.play.title': '放送開始（Ctrl/⌘ + Enter）',
       'btn.pause': '一時停止', 'btn.resume': '再開', 'btn.pause.title': '一時停止 / 再開', 'btn.stop': '■ 停止', 'btn.stop.title': '停止（Esc）',
       'ios.hint': 'iPhone では <b>［▶ 放送開始］</b>を押すと音が出ます。Supertonic の無制限音声は、パソコンでサーバーを起動すると無料で使えます。画面をロックしたり別のアプリに切り替えたりすると放送が止まるので、放送中は画面を点けたままにしてください。',
@@ -1726,7 +1760,11 @@
       'send.title': '广播内容', 'send.tip': '在此直接修改会同步更新 ① 广播撰写 的稿件，字数和预计时长也会立即更新。',
       'ready.banner': '广播稿已确认。', 'back.write': '← 返回撰写', 'tab3.link': '查看例文·记录', 'onair.title': '广播播放',
       'status.idle': '待机中', 'status.loading': '准备中', 'status.cloudLoading': '正在加载语音…', 'status.playing': '播放中', 'status.paused': '已暂停',
-      'status.repeatWait': '等待循环', 'status.ended': '播放结束', 'status.noSpeech': '不支持语音', 'status.speechError': '语音错误',
+      'status.repeatWait': '等待循环', 'status.ended': '播放结束', 'status.noSpeech': '不支持语音', 'status.speechError': '语音错误', 'status.chime': '正在播放提示音…',
+      'chime.label': '开始·结束提示音（叮咚当）',
+      'speaker.label': '🔊 选择扬声器', 'speaker.aria': '选择音频输出（扬声器）', 'speaker.title': '选择音频输出（扬声器）',
+      'speaker.applied': '已切换输出设备。', 'speaker.noSink': '此浏览器无法将输出切换到所选设备。',
+      'speaker.fail': '此浏览器无法打开输出选择窗口。请在 iPhone 控制中心右上角的音频图标（或音量按钮）中选择 iPhone 扬声器。',
       'btn.play': '▶ 开始播放', 'btn.playing': '▶ 播放中', 'btn.play.title': '开始播放（Ctrl/⌘ + Enter）',
       'btn.pause': '暂停', 'btn.resume': '继续播放', 'btn.pause.title': '暂停 / 继续', 'btn.stop': '■ 停止', 'btn.stop.title': '停止（Esc）',
       'ios.hint': '在 iPhone 上，点击<b>[▶ 开始播放]</b>后才会出声。在电脑上启动 Supertonic 服务器后，即可免费使用无限量 Supertonic 语音。锁屏或切换到其他应用时广播会停止，播放期间请保持屏幕常亮。',
@@ -2836,7 +2874,7 @@
     'regenBtn', 'shorterBtn', 'politeBtn', 'confirmBtn', 'previewBtn', 'favBtn', 'copyBtn', 'staleHint',
     'savedSummary', 'favCount', 'favList', 'favEmpty', 'recentList', 'recentEmpty', 'clearRecentBtn',
     'readyBanner', 'readyClip', 'aiVoiceGrid', 'deviceVoiceRow', 'voiceSelect', 'voiceRefreshBtn', 'voiceStatus', 'statusPill', 'statusText',
-    'nowReading', 'playBtn', 'playLabel', 'pauseBtn', 'pauseLabel', 'stopBtn', 'rateSlider', 'rateValue',
+    'nowReading', 'playBtn', 'playLabel', 'pauseBtn', 'pauseLabel', 'stopBtn', 'rateSlider', 'rateValue', 'chimeToggle', 'speakerBtn',
     'repeatHint', 'superPanel', 'superBadge', 'superLangNote', 'stSpeakerGrid', 'stUrlInput', 'stCheckBtn', 'stStatus',
     'tcPanel', 'tcBadge', 'tcBadgeText', 'tcVoiceGrid', 'tcKeyBtn', 'tcStatus', 'tcSection', 'tcKeyState', 'tcKeyInput', 'tcKeyPeek', 'tcKeySave', 'tcKeyDelete', 'tcKeyMsg',
     'cloudPanel', 'cloudBadge', 'cloudBadgeText', 'cloudVoiceGrid', 'cloudStatus',
@@ -2852,6 +2890,7 @@
     confirmed: null,
     rate: 1,
     repeat: false,
+    chime: true,
     voices: [],
     superReady: false,
     superChecked: false,
@@ -4023,7 +4062,10 @@
     cloudChunks: [],     // 클라우드로 보낸 덩어리(첫 덩어리 fast-start ≤100자, 나머지 ≤380자)
     cloudIndex: 0,
     errors: 0,
-    pausedLabel: false
+    pausedLabel: false,
+    phase: 'idle',        // idle · chimeStart · body · chimeEnd
+    chimeTimer: 0,        // 차임벨 감시 타이머
+    chimePending: ''      // 일시정지 중에 끝난 다음 동작 (body · endChime · startChime)
   };
 
   /* kind: idle · loading · playing · paused · repeat · ended · error, key: 상태 문구 키 */
@@ -4084,6 +4126,13 @@
     sharedAudio = new Audio();
     sharedAudio.preload = 'auto';
     try { sharedAudio.setAttribute('playsinline', 'playsinline'); } catch (e) { /* 무시 */ }
+    /* Safari의 출력 기기 선택 창(webkitShowPlaybackTargetPicker)이 문서에 붙은 요소에서 더 안정적이라
+       화면에 보이지 않게 body에 붙여 둔다 */
+    try {
+      sharedAudio.style.display = 'none';
+      sharedAudio.setAttribute('aria-hidden', 'true');
+      if (document.body) document.body.appendChild(sharedAudio);
+    } catch (e2) { /* 무시 */ }
     return sharedAudio;
   }
 
@@ -4103,13 +4152,156 @@
     } catch (e) { /* 무시 */ }
   }
 
+  /* ---------- 시작·종료 차임벨 (딩동댕) ---------- */
+  /* chime-start.wav(상행 C5-E5-G5-C6) · chime-end.wav(하행 C6-G5-E5-C5), 각 2.15초.
+     페이지를 열 때 미리 fetch해서 Blob URL로 들고 있다가 [▶ 방송 시작] 순간 0ms로 재생한다. */
+  var CHIME_GAP_MS = 300;        /* 차임벨 ↔ 본문 사이 간격 */
+  var CHIME_MAX_WAIT_MS = 4200;  /* 안전장치: 차임 길이(2.15초)보다 넉넉한 감시 시간 */
+  var CHIME_FILES = { start: 'chime-start.wav', end: 'chime-end.wav' };
+  var chime = { cache: {}, loading: {} };
+
+  function preloadChime(which) {
+    if (chime.cache[which]) return Promise.resolve(chime.cache[which]);
+    if (chime.loading[which]) return chime.loading[which];
+    if (typeof fetch !== 'function' || typeof Blob === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+      return Promise.resolve('');
+    }
+    var file = CHIME_FILES[which];
+    var p = fetch(file, { cache: 'force-cache' }).then(function (res) {
+      if (!res || !res.ok) throw new Error('chime http ' + (res ? res.status : 0));
+      return res.blob();
+    }).then(function (blob) {
+      if (!blob || !blob.size) throw new Error('chime empty');
+      var url = URL.createObjectURL(blob);
+      chime.cache[which] = url;
+      delete chime.loading[which];
+      return url;
+    }, function (err) {
+      delete chime.loading[which];
+      throw err;
+    });
+    chime.loading[which] = p;
+    return p;
+  }
+
+  function preloadChimes() {
+    preloadChime('start').then(function () { /* 준비 완료 */ }, function () { /* 재생할 때 정적 경로로 재시도 */ });
+    preloadChime('end').then(function () { /* 준비 완료 */ }, function () { /* 재생할 때 정적 경로로 재시도 */ });
+  }
+
+  /* 미리 받아 둔 Blob URL(0ms 즉시 재생) → 없으면 정적 파일 경로 */
+  function chimeSrc(which) {
+    return chime.cache[which] || CHIME_FILES[which] || '';
+  }
+
+  /* sharedAudio로 차임벨을 재생하고 끝나면(뒤는 실패해도) onDone을 부른다.
+     재생이 막혔거나 파일이 없으면 조용히 건너뛰어 본문 음성은 그대로 이어지게 한다. */
+  function playChime(session, which, onDone) {
+    var src = chimeSrc(which);
+    var a = null;
+    try { a = getSharedAudio(); } catch (e0) { a = null; }
+    if (!src || !a) { onDone('skip'); return; }
+    var finished = false;
+    function detach() {
+      clearTimeout(speech.chimeTimer);
+      speech.chimeTimer = 0;
+      try { if (a.onended === onEnded) a.onended = null; } catch (e1) { /* 무시 */ }
+      try { if (a.onerror === onErr) a.onerror = null; } catch (e2) { /* 무시 */ }
+      if (speech.audio === a) speech.audio = null;
+    }
+    function fin(reason) {
+      if (finished) return;
+      finished = true;
+      detach();
+      if (session !== speech.session) return; /* 정지됐거나 새 방송이 시작됨 → 이전 콜백 무시 */
+      onDone(reason);
+    }
+    function onEnded() { fin('ended'); }
+    function onErr() { fin('error'); }
+    try { a.onended = null; } catch (e3) { /* 무시 */ }
+    try { a.onerror = null; } catch (e4) { /* 무시 */ }
+    try { a.pause(); } catch (e5) { /* 무시 */ }
+    speech.audio = a;
+    a.onended = onEnded;
+    a.onerror = onErr;
+    try { a.playbackRate = 1; } catch (e6) { /* 무시 */ }
+    try { a.src = src; } catch (e7) { fin('error'); return; }
+    if (speech.state !== 'paused') setStatus('loading', 'status.chime');
+    var watchdog = function () {
+      if (finished || session !== speech.session) return;
+      speech.chimeTimer = 0;
+      if (speech.state === 'paused') { speech.chimeTimer = setTimeout(watchdog, 600); return; }
+      var dur = 0;
+      var cur = 0;
+      try { dur = a.duration; cur = a.currentTime; } catch (e8) { dur = 0; cur = 0; }
+      if (isFinite(dur) && dur > 0 && cur < dur - 0.12) {
+        speech.chimeTimer = setTimeout(watchdog, 500);
+        return;
+      }
+      fin('timeout');
+    };
+    var pr = null;
+    try { pr = a.play(); } catch (e9) { fin('error'); return; }
+    if (pr && typeof pr.catch === 'function') {
+      pr.catch(function () { if (!finished) fin('blocked'); });
+    }
+    speech.chimeTimer = setTimeout(watchdog, CHIME_MAX_WAIT_MS);
+  }
+
+  /* 시작 차임벨 → 0.3초 간격 → readNext(본문). 차임벨이 우는 동안 클라우드 TTS를 미리 받아 둔다. */
+  function playStartChime(session) {
+    if (session !== speech.session) return;
+    speech.phase = 'chimeStart';
+    speech.chimePending = '';
+    if (speech.cloudActive) cloudPrefetchFrom(0);
+    playChime(session, 'start', function (reason) {
+      if (session !== speech.session) return;
+      speech.phase = 'body';
+      speech.chimeTimer = setTimeout(function () {
+        speech.chimeTimer = 0;
+        if (session !== speech.session) return;
+        if (speech.state === 'paused') { speech.chimePending = 'body'; return; }
+        if (speech.state !== 'playing') return;
+        readNext(session);
+      }, CHIME_GAP_MS);
+    });
+  }
+
+  function playEndChime(session) {
+    if (session !== speech.session) return;
+    speech.chimePending = '';
+    playChime(session, 'end', function (reason) {
+      if (session !== speech.session) return;
+      afterReadingDone(session);
+    });
+  }
+
+  function startRepeatCycle(session) {
+    if (session !== speech.session) return;
+    speech.index = 0;
+    speech.tcIndex = 0;
+    speech.cloudIndex = 0;
+    if (state.chime && chimeSrc('start')) {
+      playStartChime(session);
+    } else {
+      speech.phase = 'body';
+      readNext(session);
+    }
+  }
+
   function stopReading(silent) {
     speech.session++;
     speech.state = 'idle';
     speech.errors = 0;
     clearTimeout(speech.timer);
+    speech.timer = 0;
+    clearTimeout(speech.chimeTimer);
+    speech.chimeTimer = 0;
+    speech.phase = 'idle';
+    speech.chimePending = '';
     try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) { /* 무시 */ }
     stopSuperAudio();
+    try { if (sharedAudio) { sharedAudio.onended = null; sharedAudio.onerror = null; } } catch (eSa) { /* 무시 */ }
     revokeSuperUrls();
     tcStopSound();
     speech.tcActive = false;
@@ -4123,16 +4315,35 @@
     if (!silent) toast(t('msg.stopped'));
   }
 
+  /* 본문이 끝나면 0.3초 뒤 종료 차임벨 → 끝나면 대기 중 복귀. 정지([■ 정지])를 누르면 이 경로를 타지 않는다. */
   function finishReading(session) {
     if (session !== speech.session) return;
+    if (state.chime && chimeSrc('end')) {
+      speech.phase = 'chimeEnd';
+      speech.chimePending = '';
+      setNowReading('');
+      speech.timer = setTimeout(function () {
+        speech.timer = 0;
+        if (session !== speech.session) return;
+        if (speech.state === 'paused') { speech.chimePending = 'endChime'; return; }
+        playEndChime(session);
+      }, CHIME_GAP_MS);
+      return;
+    }
+    afterReadingDone(session);
+  }
+
+  function afterReadingDone(session) {
+    if (session !== speech.session) return;
+    speech.phase = 'idle';
+    speech.chimePending = '';
     if (state.repeat) {
       setStatus('repeat', 'status.repeatWait');
       speech.timer = setTimeout(function () {
+        speech.timer = 0;
         if (session !== speech.session) return;
-        speech.index = 0;
-        speech.tcIndex = 0;
-        speech.cloudIndex = 0;
-        readNext(session);
+        if (speech.state === 'paused') { speech.chimePending = 'repeat'; return; }
+        startRepeatCycle(session);
       }, 1400);
       return;
     }
@@ -4974,6 +5185,7 @@
       toast(t('msg.noText'));
       return;
     }
+    var audioUnlocked = false;
     /* 클라우드 AI 성우: Worker /api/tts가 살아 있고 그 언어를 지원하면 키 없이 바로 읽는다 */
     if (isCloudVoice()) {
       if (state.cloudOk && state.cloudTts && cloudLangSupported()) {
@@ -4981,6 +5193,7 @@
         speech.cloudChunks = cloudBuildChunks(text);
         speech.cloudIndex = 0;
         unlockAudio();
+        audioUnlocked = true;
       } else if (state.cloudOk && state.cloudTts && !cloudLangSupported()) {
         /* 재배포 전 Worker는 한국어만 지원 → 다국어는 서버 업데이트 안내 후 기기 음성으로 */
         toast(t('msg.cloudNoLang'));
@@ -4995,22 +5208,33 @@
         speech.tcChunks = tcBuildChunks(text);
         if (el.tcStatus) updateTcUI();
         tcUnlockAudio();
+        audioUnlocked = true;
       } else {
         toast(t('msg.tcNoKey'));
       }
     }
     if (!speech.tcActive && !speech.cloudActive && isSuperVoice() && LOCALE[currentLang].stSupported) {
       unlockAudio();
+      audioUnlocked = true;
       if (!state.superReady) checkServer(true);
     }
     speech.session++;
     var session = speech.session;
     speech.index = 0;
     speech.state = 'playing';
+    speech.chimePending = '';
     setButtons(true);
     el.pauseLabel.textContent = t('btn.pause');
-    setStatus('loading', 'status.loading');
-    readNext(session);
+    /* 시작 차임벨(딩동댕) → 0.3초 → 본문. 기기 음성도 차임벨을 같은 <audio>로 내야 하므로
+       클릭 안에서 오디오 잠금을 한 번 풀어 둔다. */
+    if (state.chime && chimeSrc('start')) {
+      if (!audioUnlocked) unlockAudio();
+      playStartChime(session);
+    } else {
+      speech.phase = 'body';
+      setStatus('loading', 'status.loading');
+      readNext(session);
+    }
   }
 
   function pauseResume() {
@@ -5023,6 +5247,8 @@
             if (sp && typeof sp.catch === 'function') sp.catch(function () { /* 무시 */ });
           } else if (tc.audioEl) {
             tc.audioEl.pause();
+          } else if (speech.audio) {
+            speech.audio.pause(); /* 차임벨 재생 중 */
           }
         } else if (speech.audio) speech.audio.pause();
         else if ('speechSynthesis' in window) window.speechSynthesis.pause();
@@ -5033,15 +5259,26 @@
     }
     if (speech.state === 'paused') {
       speech.state = 'playing';
+      var inChime = (speech.phase === 'chimeStart' || speech.phase === 'chimeEnd');
+      var pend = speech.chimePending;
+      speech.chimePending = '';
       try {
-        if (speech.tcActive) {
+        if (inChime) {
+          /* 차임벨 재생 중에 멈췄던 경우 → 멈춘 자리부터 이어서 재생 */
+          if (speech.audio && speech.audio.src) {
+            var prc = speech.audio.play();
+            if (prc && typeof prc.catch === 'function') prc.catch(function () { /* 무시 */ });
+          }
+        } else if (speech.tcActive) {
           if (tc.ac && tc.srcNode) {
             var rs = tc.ac.resume();
             if (rs && typeof rs.catch === 'function') rs.catch(function () { /* 무시 */ });
-          }
-          if (tc.audioEl) {
+          } else if (tc.audioEl) {
             var pa = tc.audioEl.play();
             if (pa && typeof pa.catch === 'function') pa.catch(function () { /* 무시 */ });
+          } else if (speech.audio && speech.audio.src) {
+            var pca = speech.audio.play();
+            if (pca && typeof pca.catch === 'function') pca.catch(function () { /* 무시 */ });
           }
         } else if (speech.audio && speech.audio.src) {
           var pr = speech.audio.play();
@@ -5051,10 +5288,15 @@
         }
       } catch (e) { /* 무시 */ }
       el.pauseLabel.textContent = t('btn.pause');
-      setStatus('playing', 'status.playing');
+      /* 차임벨 사이 간격에서 멈췄던 경우 → 멈춘 자리부터 이어서 진행 */
+      if (pend === 'body') { setStatus('loading', 'status.loading'); speech.phase = 'body'; readNext(speech.session); return; }
+      if (pend === 'endChime') { playEndChime(speech.session); return; }
+      if (pend === 'repeat') { startRepeatCycle(speech.session); return; }
+      setStatus(inChime ? 'loading' : 'playing', inChime ? 'status.chime' : 'status.playing');
       var sessionNow = speech.session;
       speech.timer = setTimeout(function () {
         if (sessionNow !== speech.session || speech.state !== 'playing') return;
+        if (speech.phase && speech.phase !== 'body') return;
         if (speech.tcActive) return;
         if (speech.audio) return;
         if ('speechSynthesis' in window && !window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
@@ -5069,7 +5311,7 @@
   /* Chrome: 탭이 백그라운드로 가면 읽기가 끊기는 경우가 있어 살짝 되살린다 */
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
-    if (speech.state === 'playing' && !speech.audio && !speech.tcActive && 'speechSynthesis' in window) {
+    if (speech.state === 'playing' && speech.phase === 'body' && !speech.audio && !speech.tcActive && 'speechSynthesis' in window) {
       if (!window.speechSynthesis.paused && !window.speechSynthesis.speaking) {
         if (speech.index < speech.sentences.length) {
           speech.timer = setTimeout(function () { readNext(speech.session); }, 300);
@@ -5077,6 +5319,57 @@
       }
     }
   });
+
+  /* ---------- 스피커(오디오 출력) 선택 ---------- */
+  /* 재생 중일 땐 sharedAudio.src를 건드리지 않는다. 멈춰 있을 때만, 소스가 비어 있으면
+     무음 WAV를 넣어 기기 선택 창이 뜰 수 있게 한다. */
+  function prepareAudioForOutputPicker(a) {
+    if (!a) return;
+    var playing = (speech.state === 'playing' || speech.state === 'paused');
+    if (playing) return;
+    try { setPlaybackAudioSession(); } catch (e) { /* 무시 */ }
+    var hasSrc = false;
+    try { hasSrc = !!(a.getAttribute('src') || a.currentSrc || a.src); } catch (e2) { hasSrc = false; }
+    if (hasSrc) return;
+    try { a.src = SILENT_WAV_DATA_URI; } catch (e3) { /* 무시 */ }
+    try {
+      var pr = a.play();
+      if (pr && typeof pr.catch === 'function') pr.catch(function () { /* 무시 */ });
+    } catch (e4) { /* 무시 */ }
+  }
+
+  function openSpeakerPicker() {
+    var a = null;
+    try { a = getSharedAudio(); } catch (e) { a = null; }
+    prepareAudioForOutputPicker(a);
+    /* 1) iOS·macOS Safari(WebKit): AirPlay·블루투스·내장 스피커 선택 창 */
+    if (a && typeof a.webkitShowPlaybackTargetPicker === 'function') {
+      try {
+        a.webkitShowPlaybackTargetPicker();
+        return;
+      } catch (e2) { /* 아래 다른 방법 시도 */ }
+    }
+    /* 2) Chrome·Edge 데스크톱: 출력 장치 선택 창 → 공유 <audio>에 연결 */
+    try {
+      if (navigator.mediaDevices && typeof navigator.mediaDevices.selectAudioOutput === 'function') {
+        navigator.mediaDevices.selectAudioOutput().then(function (device) {
+          if (!device) return;
+          if (!a || typeof a.setSinkId !== 'function') { toast(t('speaker.noSink'), 4200); return; }
+          return a.setSinkId(device.deviceId).then(function () {
+            toast(device.label ? (t('speaker.applied') + ' (' + device.label + ')') : t('speaker.applied'), 2800);
+          }, function () {
+            toast(t('speaker.noSink'), 4200);
+          });
+        }, function (err) {
+          if (err && err.name === 'AbortError') return; /* 사용자가 취소 */
+          toast(t('speaker.fail'), 5200);
+        });
+        return;
+      }
+    } catch (e3) { /* 아래 안내로 */ }
+    /* 3) 지원되지 않는 브라우저·인앱 웹뷰: 제어센터에서 고르도록 안내 */
+    toast(t('speaker.fail'), 5200);
+  }
 
   /* =====================================================================
      11) Supertonic 서버 연결 확인
@@ -5168,6 +5461,9 @@
       repInputs[i].checked = (repInputs[i].value === (state.repeat ? 'on' : 'off'));
     }
     el.repeatHint.textContent = state.repeat ? t('option.repeat.hintOn') : t('option.repeat.hintOff');
+    /* 차임벨: 저장한 적이 없으면 기본 ON, 'off'로 저장했을 때만 꺼진다 */
+    state.chime = lsGet(LS.chime) !== 'off';
+    if (el.chimeToggle) el.chimeToggle.checked = state.chime;
     var base = normalizeBase(trim(lsGet(LS.stUrl)) || trim(lsGet(LS.superBase)) || DEFAULT_SUPER);
     lsSet(LS.stUrl, base);
     if (el.stUrlInput) el.stUrlInput.value = base;
@@ -5315,6 +5611,17 @@
     el.playBtn.addEventListener('click', startReading);
     el.pauseBtn.addEventListener('click', pauseResume);
     el.stopBtn.addEventListener('click', function () { stopReading(false); });
+
+    if (el.chimeToggle) {
+      el.chimeToggle.addEventListener('change', function () {
+        state.chime = !!el.chimeToggle.checked;
+        lsSet(LS.chime, state.chime ? 'on' : 'off');
+        if (state.chime) preloadChimes();
+      });
+    }
+    if (el.speakerBtn) {
+      el.speakerBtn.addEventListener('click', openSpeakerPicker);
+    }
 
     el.rateSlider.addEventListener('input', function () {
       state.rate = clamp(el.rateSlider.value, 0.7, 1.8);
@@ -5803,6 +6110,8 @@
     setStatus('idle', 'status.idle');
     loadVoices();
     markStep(1);
+    /* 차임벨 파일을 미리 받아 둔다 → [▶ 방송 시작] 누를 때 0ms로 재생 */
+    preloadChimes();
     // 클라우드 Worker 상태 확인 — 기본 목소리(클라우드 AI 성우)와 AI 문구 중계가 살아 있는지
     checkWorker();
     // 손가락으로 쓰는 기기(아이폰)에서는 자동으로 커서·키보드를 띄우지 않는다
