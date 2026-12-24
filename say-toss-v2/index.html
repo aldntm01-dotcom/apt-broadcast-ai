@@ -10,8 +10,8 @@
 <title>대신말해</title>
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <script type="module" crossorigin src="./assets/index-CZuCC_RS.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CU_pu8NS.css">
+  <script type="module" crossorigin src="./assets/index-moyPZ7-m.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-mE7Zx8ix.css">
 </head>
 <body>
 <div class="app">
@@ -251,6 +251,7 @@
           <span class="spinner" aria-hidden="true"></span>
           <span id="shareVideoText">영상 카드 보내기 (카드+목소리)</span>
         </button>
+        <div id="videoSizeNote" class="video-size-note" hidden role="status" aria-live="polite"></div>
       </div>
     </section>
 
@@ -300,7 +301,7 @@
 <!-- 영상 카드 만들기 (카드 + AI 성우 목소리) 미리보기 -->
 <div id="videoStage" class="video-stage-wrap" hidden role="status" aria-live="polite">
   <div class="video-stage-card">
-    <canvas id="videoCanvas" width="720" height="1280" aria-label="영상 카드 미리보기"></canvas>
+    <canvas id="videoCanvas" width="480" height="854" aria-label="영상 카드 미리보기"></canvas>
     <div id="videoProgress" class="video-progress">
       <div class="video-stage-text">
         <span class="spinner" aria-hidden="true"></span>
