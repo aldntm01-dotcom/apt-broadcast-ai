@@ -10,8 +10,8 @@
 <title>대신말해</title>
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <script type="module" crossorigin src="./assets/index-BjMwvkVX.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-D2DvqRWr.css">
+  <script type="module" crossorigin src="./assets/index-BvexUPjQ.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DMCLf2bS.css">
 </head>
 <body>
 <div class="app">
@@ -174,29 +174,6 @@
         </div>
       </div>
 
-      <!-- 움직이는 고양이 짤 카드 — 문장을 바로 얹어 실시간 미리보기 -->
-      <div class="cat-prev-wrap">
-        <div class="block-head">
-          <span class="block-emoji" aria-hidden="true">🐱</span>
-          <span class="block-title">고양이 짤 카드 미리보기</span>
-        </div>
-        <div class="cat-prev" id="catPrevBox" data-tone="comic" aria-label="움직이는 고양이 카드 미리보기">
-          <img id="catPrevImg" class="cat-prev-media" alt="" draggable="false">
-          <video id="catPrevVideo" class="cat-prev-media cat-prev-video" autoplay loop muted playsinline preload="auto" aria-hidden="true"></video>
-          <div class="cat-prev-panel" id="catPrevPanel">
-            <div class="cat-prev-head">
-              <span class="cat-prev-logo" aria-hidden="true">
-                <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" rx="15" fill="#FFC800"/><rect x="11" y="12" width="42" height="33" rx="12" fill="#fff"/><path d="M22 42.5 17.5 54 31 44.5Z" fill="#fff"/><circle cx="23" cy="28.5" r="3.3" fill="#FFC800"/><circle cx="32" cy="28.5" r="3.3" fill="#F0A800"/><circle cx="41" cy="28.5" r="3.3" fill="#E09200"/></svg>
-              </span>
-              <span class="cat-prev-brand">대신<span class="cat-prev-brand-x">말해</span></span>
-              <span class="cat-prev-badge" id="catPrevBadge"></span>
-            </div>
-            <div class="cat-prev-text" id="catPrevText"></div>
-          </div>
-        </div>
-        <p class="cat-prev-note">고양이가 살아 움직여요 · 아래에서 카드·영상으로 보내요</p>
-      </div>
-
       <!-- 목소리 -->
       <div class="voice-box" id="voiceBox">
         <div class="voice-head">
@@ -223,6 +200,29 @@
         <svg class="ico-stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.6"/></svg>
         <span id="speakBtnText">말하기</span>
       </button>
+      <!-- 움직이는 고양이 짤 카드 — 문장을 바로 얹어 실시간 미리보기 -->
+      <div class="cat-prev-wrap">
+        <div class="block-head">
+          <span class="block-emoji" aria-hidden="true">🐱</span>
+          <span class="block-title">고양이 짤 카드 미리보기</span>
+        </div>
+        <div class="cat-prev" id="catPrevBox" data-tone="comic" aria-label="움직이는 고양이 카드 미리보기">
+          <img id="catPrevImg" class="cat-prev-media" alt="" draggable="false">
+          <video id="catPrevVideo" class="cat-prev-media cat-prev-video" autoplay loop muted playsinline preload="auto" aria-hidden="true"></video>
+          <div class="cat-prev-panel" id="catPrevPanel">
+            <div class="cat-prev-head">
+              <span class="cat-prev-logo" aria-hidden="true">
+                <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" rx="15" fill="#FFC800"/><rect x="11" y="12" width="42" height="33" rx="12" fill="#fff"/><path d="M22 42.5 17.5 54 31 44.5Z" fill="#fff"/><circle cx="23" cy="28.5" r="3.3" fill="#FFC800"/><circle cx="32" cy="28.5" r="3.3" fill="#F0A800"/><circle cx="41" cy="28.5" r="3.3" fill="#E09200"/></svg>
+              </span>
+              <span class="cat-prev-brand">대신<span class="cat-prev-brand-x">말해</span></span>
+              <span class="cat-prev-badge" id="catPrevBadge"></span>
+            </div>
+            <div class="cat-prev-text" id="catPrevText"></div>
+          </div>
+        </div>
+        <p class="cat-prev-note">고양이가 살아 움직여요 · 아래에서 카드·영상으로 보내요</p>
+      </div>
+
       <div class="sub-actions">
         <button id="regenBtn" class="btn-tonal btn-tonal--blue" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4"/><path d="M4 4.5V8h3.5"/><path d="M4 13a8 8 0 0 0 14.6 4"/><path d="M20 19.5V16h-3.5"/></svg>
