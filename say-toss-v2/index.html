@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="대신말해 — 키워드와 상대, 톤만 고르면 AI가 말할 문장을 지어 주고 한국어 음성으로 대신 읽어 줍니다.">
+<meta name="color-scheme" content="light">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#FFF8E1">
+<title>대신말해</title>
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <script type="module" crossorigin src="./assets/index-BjMwvkVX.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-D2DvqRWr.css">
+</head>
+<body>
+<div class="app">
+  <!-- ================= 상단 바: 진행바 + 오늘 만든 문장 스트릭 + 브랜드 ================= -->
+  <header class="hdr">
+    <div class="hdr-in">
+      <span class="hdr-mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+          <rect width="64" height="64" rx="18" fill="#FFC800"/>
+          <rect x="12" y="13" width="40" height="30" rx="11" fill="#fff"/>
+          <path d="M22 41 18 52 31 43.5Z" fill="#fff"/>
+          <circle cx="23" cy="28" r="3.2" fill="#FFC800"/>
+          <circle cx="32" cy="28" r="3.2" fill="#F0A800"/>
+          <circle cx="41" cy="28" r="3.2" fill="#E09200"/>
+        </svg>
+      </span>
+      <div class="hdr-progress" id="progressBar" role="progressbar" aria-label="문장 만들기 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="15">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <span class="streak" aria-label="오늘 만든 문장 수"><span class="streak-fire" aria-hidden="true">🔥</span><span id="streakCount">0</span></span>
+      <span class="hdr-brand">대신말해</span>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- ================= 히어로: 굵은 말풍선 카드 헤드라인 + 들어보기 ================= -->
+    <section class="hero" aria-labelledby="heroTitle">
+      <div class="hero-card">
+        <h1 class="hero-title" id="heroTitle">할 말 한마디로<br>뚝딱!
+          <svg class="hero-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l1.9 4.6 4.6 1.9-4.6 1.9L12 16.2l-1.9-4.6-4.6-1.9 4.6-1.9z"/><path d="M19 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>
+        </h1>
+        <p class="hero-sub">말이 안 나올 땐, 내가 대신!</p>
+      </div>
+      <div class="hero-row">
+        <div class="hero-mascot" aria-hidden="true">
+          <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+            <ellipse cx="60" cy="110" rx="30" ry="6" fill="rgba(180,130,0,.18)"/>
+            <!-- 통통한 옐로 말풍선 캐릭터 -->
+            <path d="M60 12c-26 0-44 17-44 39 0 13 7 24 18 31l-6 20c-.6 2.4 2 4.2 4 2.8l20-14c3 .5 6 .8 8 .8 26 0 44-17 44-40S86 12 60 12z" fill="#FFC800" stroke="#E0A800" stroke-width="5" stroke-linejoin="round"/>
+            <path d="M44 88c10 5 24 5 34 0" fill="none" stroke="#F5B400" stroke-width="6" stroke-linecap="round" opacity=".55"/>
+            <circle cx="44" cy="52" r="10" fill="#fff"/>
+            <circle cx="78" cy="52" r="10" fill="#fff"/>
+            <circle cx="46" cy="53" r="5.2" fill="#4B3A00"/>
+            <circle cx="80" cy="53" r="5.2" fill="#4B3A00"/>
+            <circle cx="47.6" cy="51.2" r="1.8" fill="#fff"/>
+            <circle cx="81.6" cy="51.2" r="1.8" fill="#fff"/>
+            <path d="M50 70c4 5 16 5 22 0" fill="none" stroke="#7A5600" stroke-width="4.4" stroke-linecap="round"/>
+            <ellipse cx="31" cy="66" rx="6" ry="3.6" fill="#FF8A65" opacity=".55"/>
+            <ellipse cx="91" cy="66" rx="6" ry="3.6" fill="#FF8A65" opacity=".55"/>
+            <path d="M98 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff" stroke="#FFC800" stroke-width="2"/>
+          </svg>
+        </div>
+        <button id="heroSpeakBtn" class="btn-hero-speak" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.6l4.6 3.8V5.7L7.6 9.5z"/><path d="M15.6 9.2a4 4 0 0 1 0 5.6"/><path d="M18.2 6.8a7.4 7.4 0 0 1 0 10.4"/></svg>
+          <span>들어보기</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 중계 서버 미설정 등 안내 (JS가 채움) -->
+    <div id="notice" class="notice" role="status" hidden></div>
+
+    <!-- ① 키워드 -->
+    <section class="card pop" id="step1" aria-labelledby="step1Title">
+      <div class="card-title">
+        <span class="num" aria-hidden="true">1</span>
+        <h2 id="step1Title">무슨 말을 대신할까요?</h2>
+      </div>
+      <div class="kw-wrap">
+        <input id="keyword" class="kw-input" type="text" maxlength="40" placeholder="키워드 하나면 돼요. 예: 지각, 생일 축하" autocomplete="off" autocapitalize="off" enterkeyhint="next" aria-label="키워드">
+        <button id="kwClear" class="kw-clear" type="button" aria-label="키워드 지우기" hidden>✕</button>
+      </div>
+      <div class="chips-block">
+        <span class="mini-label">빠른 예문</span>
+        <div class="chips-wrap" id="kwChips" role="group" aria-label="빠른 예문">
+          <button class="chip pop-chip kw-chip" type="button" data-kw="생일 축하">생일 축하</button>
+          <button class="chip pop-chip kw-chip" type="button" data-kw="고백">고백</button>
+          <button class="chip pop-chip kw-chip" type="button" data-kw="지각">지각</button>
+          <button class="chip pop-chip kw-chip" type="button" data-kw="사과">사과</button>
+          <button class="chip pop-chip kw-chip" type="button" data-kw="합격">합격</button>
+          <button class="chip pop-chip kw-chip" type="button" data-kw="층간소음">층간소음</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ② 상대 -->
+    <section class="card pop" id="step2" aria-labelledby="step2Title">
+      <div class="card-title">
+        <span class="num" aria-hidden="true">2</span>
+        <h2 id="step2Title">누구에게?</h2>
+      </div>
+      <div class="target-grid" id="targetChips" role="group" aria-label="상대 선택">
+        <button class="chip pop-chip target-chip" type="button" data-target="엄마" aria-pressed="false">엄마</button>
+        <button class="chip pop-chip target-chip" type="button" data-target="아빠" aria-pressed="false">아빠</button>
+        <button class="chip pop-chip target-chip" type="button" data-target="친구" aria-pressed="false">친구</button>
+        <button class="chip pop-chip target-chip" type="button" data-target="연인" aria-pressed="false">연인</button>
+        <button class="chip pop-chip target-chip" type="button" data-target="상사" aria-pressed="false">상사</button>
+        <button class="chip pop-chip target-chip" type="button" data-target="동료" aria-pressed="false">동료</button>
+        <button class="chip pop-chip target-chip" type="button" data-target="선생님" aria-pressed="false">선생님</button>
+        <button class="chip pop-chip target-chip" type="button" data-target="후배" aria-pressed="false">후배</button>
+      </div>
+      <input id="targetCustom" class="target-custom" type="text" maxlength="20" placeholder="다른 사람 (직접 입력, 선택)" autocomplete="off" aria-label="다른 사람 직접 입력">
+    </section>
+
+    <!-- ③ 톤 -->
+    <section class="card pop" id="step3" aria-labelledby="step3Title">
+      <div class="card-title">
+        <span class="num" aria-hidden="true">3</span>
+        <h2 id="step3Title">어떤 톤으로?</h2>
+      </div>
+      <div class="tone-grid" id="toneChips" role="radiogroup" aria-label="톤 선택">
+        <button class="tone pop-chip is-on" type="button" role="radio" aria-checked="true" data-tone="comic">
+          <span class="tone-emo" aria-hidden="true">😆</span><span class="tone-name">코믹</span><span class="tone-sub">웃기게</span>
+        </button>
+        <button class="tone pop-chip" type="button" role="radio" aria-checked="false" data-tone="serious">
+          <span class="tone-emo" aria-hidden="true">🎯</span><span class="tone-name">진지</span><span class="tone-sub">진심 담아</span>
+        </button>
+        <button class="tone pop-chip" type="button" role="radio" aria-checked="false" data-tone="confess">
+          <span class="tone-emo" aria-hidden="true">💌</span><span class="tone-name">고백</span><span class="tone-sub">떨리는 마음</span>
+        </button>
+        <button class="tone pop-chip" type="button" role="radio" aria-checked="false" data-tone="warm">
+          <span class="tone-emo" aria-hidden="true">🌷</span><span class="tone-name">다정</span><span class="tone-sub">따뜻하게</span>
+        </button>
+        <button class="tone pop-chip" type="button" role="radio" aria-checked="false" data-tone="firm">
+          <span class="tone-emo" aria-hidden="true">✋</span><span class="tone-name">단호</span><span class="tone-sub">분명하게</span>
+        </button>
+        <button class="tone pop-chip" type="button" role="radio" aria-checked="false" data-tone="sorry">
+          <span class="tone-emo" aria-hidden="true">🙇</span><span class="tone-name">사과</span><span class="tone-sub">진심으로</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- AI 말 만들어주기 (라임 그린 입체 버튼) -->
+    <div class="action-wrap">
+      <button id="generateBtn" class="btn-primary btn-generate" type="button" aria-busy="false">
+        <svg class="ico-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l1.9 4.6 4.6 1.9-4.6 1.9L12 16.2l-1.9-4.6-4.6-1.9 4.6-1.9z"/><path d="M19 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="generateBtnText">AI 말 만들어주기</span>
+      </button>
+      <p id="genHint" class="hint" role="status" aria-live="polite" hidden></p>
+    </div>
+
+    <!-- 결과 -->
+    <section class="card pop result-card" id="resultCard" hidden aria-labelledby="resultTitle">
+      <!-- 연두색 완료 배너 ("아주 좋아요!") -->
+      <div class="done-banner">
+        <div class="done-head">
+          <span class="done-check" aria-hidden="true">✓</span>
+          <div class="done-titles">
+            <h2 id="resultTitle" class="done-title">아주 좋아요!</h2>
+            <p class="done-sub">문장 완성! 직접 고쳐도 돼요</p>
+          </div>
+          <span class="eq" id="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="result-tag" id="resultTag"></span>
+        </div>
+        <textarea id="resultText" class="result-text" rows="3" maxlength="300" aria-label="대신 말해드릴 문장" spellcheck="false"></textarea>
+        <div class="result-meta">
+          <span class="edit-tip">직접 고쳐도 돼요</span>
+          <span id="charCount" class="char-count">0자 / 300자</span>
+        </div>
+      </div>
+
+      <!-- 움직이는 고양이 짤 카드 — 문장을 바로 얹어 실시간 미리보기 -->
+      <div class="cat-prev-wrap">
+        <div class="block-head">
+          <span class="block-emoji" aria-hidden="true">🐱</span>
+          <span class="block-title">고양이 짤 카드 미리보기</span>
+        </div>
+        <div class="cat-prev" id="catPrevBox" data-tone="comic" aria-label="움직이는 고양이 카드 미리보기">
+          <img id="catPrevImg" class="cat-prev-media" alt="" draggable="false">
+          <video id="catPrevVideo" class="cat-prev-media cat-prev-video" autoplay loop muted playsinline preload="auto" aria-hidden="true"></video>
+          <div class="cat-prev-panel" id="catPrevPanel">
+            <div class="cat-prev-head">
+              <span class="cat-prev-logo" aria-hidden="true">
+                <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" rx="15" fill="#FFC800"/><rect x="11" y="12" width="42" height="33" rx="12" fill="#fff"/><path d="M22 42.5 17.5 54 31 44.5Z" fill="#fff"/><circle cx="23" cy="28.5" r="3.3" fill="#FFC800"/><circle cx="32" cy="28.5" r="3.3" fill="#F0A800"/><circle cx="41" cy="28.5" r="3.3" fill="#E09200"/></svg>
+              </span>
+              <span class="cat-prev-brand">대신<span class="cat-prev-brand-x">말해</span></span>
+              <span class="cat-prev-badge" id="catPrevBadge"></span>
+            </div>
+            <div class="cat-prev-text" id="catPrevText"></div>
+          </div>
+        </div>
+        <p class="cat-prev-note">고양이가 살아 움직여요 · 아래에서 카드·영상으로 보내요</p>
+      </div>
+
+      <!-- 목소리 -->
+      <div class="voice-box" id="voiceBox">
+        <div class="voice-head">
+          <span class="voice-label">🎧 목소리</span>
+          <span id="voiceStatus" class="voice-status">기기 음성</span>
+        </div>
+        <div id="voiceChips" class="voice-chips-wrap" role="group" aria-label="목소리 선택">
+          <div class="voice-chips voice-chips--device">
+            <button class="vchip is-on" type="button" data-voice="device" aria-pressed="true">기기 기본 음성</button>
+          </div>
+          <div class="voice-group-label"><span id="aiGroupLock" aria-hidden="true">🔒</span> 고품질 AI 성우 <span class="ai-tag">Google Chirp 3 HD</span></div>
+          <div class="voice-chips voice-chips--ai">
+            <button class="vchip" type="button" data-voice="auto" aria-pressed="false">자동</button>
+            <button class="vchip" type="button" data-voice="brightF" aria-pressed="false">여·밝음</button>
+            <button class="vchip" type="button" data-voice="brightM" aria-pressed="false">남·밝음</button>
+            <button class="vchip" type="button" data-voice="calmF" aria-pressed="false">여·차분</button>
+            <button class="vchip" type="button" data-voice="deepM" aria-pressed="false">남·진중</button>
+          </div>
+          <p id="aiLockNote" class="ai-lock-note">🔒 AI 성우 목소리는 짧은 광고 1편을 보면 1회 이용할 수 있어요</p>
+        </div>
+      </div>
+      <button id="speakBtn" class="btn-primary btn-speak" type="button" aria-pressed="false">
+        <svg class="ico-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.6l4.6 3.8V5.7L7.6 9.5z"/><path d="M15.6 9.2a4 4 0 0 1 0 5.6"/><path d="M18.2 6.8a7.4 7.4 0 0 1 0 10.4"/></svg>
+        <svg class="ico-stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.6"/></svg>
+        <span id="speakBtnText">말하기</span>
+      </button>
+      <div class="sub-actions">
+        <button id="regenBtn" class="btn-tonal btn-tonal--blue" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4"/><path d="M4 4.5V8h3.5"/><path d="M4 13a8 8 0 0 0 14.6 4"/><path d="M20 19.5V16h-3.5"/></svg>
+          <span id="regenBtnText">다시 만들기</span>
+        </button>
+        <button id="copyBtn" class="btn-tonal" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="12" rx="2.4"/><path d="M15.5 8.5V6.4A2.4 2.4 0 0 0 13.1 4H6.4A2.4 2.4 0 0 0 4 6.4v7.1a2.4 2.4 0 0 0 2.4 2.4h2.1"/></svg>
+          <span id="copyBtnText">복사</span>
+        </button>
+      </div>
+      <div class="bg-box" id="bgBox">
+        <div class="bg-head">
+          <span class="bg-label">🐱 고양이 짤 배경</span>
+          <span id="bgStatus" class="bg-status">자동 · 코믹 고양이 짤</span>
+        </div>
+        <div id="bgChips" class="bg-chips" role="group" aria-label="카드 배경 선택"></div>
+      </div>
+      <div class="sub-actions sub-actions--share" role="group" aria-label="카톡·메신저로 보내기">
+        <button id="shareVoiceBtn" class="btn-tonal btn-share" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.8v4.4h3.4l4.4 3.6V6.2L7.4 9.8z"/><path d="M15.4 9.7a3.6 3.6 0 0 1 0 4.6"/><path d="M18 7.2a7.2 7.2 0 0 1 0 9.6"/></svg>
+          <span id="shareVoiceText">음성 보내기</span>
+        </button>
+        <button id="shareCardBtn" class="btn-tonal btn-share" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="8.6" cy="10" r="1.5"/><path d="M4.5 16.5l4.6-4.2 3.4 3 2.6-2.3 4.4 3.8"/></svg>
+          <span id="shareCardText">카드 보내기</span>
+        </button>
+      </div>
+      <div class="video-share">
+        <button id="shareVideoBtn" class="btn-video" type="button">
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="shareVideoText">영상 카드 보내기 (카드+목소리)</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 최근 문장 -->
+    <section class="recent" id="recentSec" hidden aria-labelledby="recentTitle">
+      <div class="recent-head">
+        <h2 id="recentTitle">최근 문장</h2>
+        <button id="recentClear" class="btn-text" type="button">지우기</button>
+      </div>
+      <div id="recentList" class="recent-list"></div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>대신말해 · 말이 안 나올 땐, 내가 대신</p>
+  </footer>
+</div>
+
+<!-- ================= 고품질 AI 성우 — 보상형 광고 안내 시트 ================= -->
+<div id="adSheet" class="backdrop" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="adSheetTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <div>
+        <h2 id="adSheetTitle">고품질 AI 성우 목소리</h2>
+        <p>짧은 광고를 끝까지 보면 AI 성우 이용권이 쌓여요. 그 이용권으로 AI 성우가 문장 하나를 읽어 드려요. 광고를 못 보더라도 기기 음성으로는 언제든 들을 수 있어요.</p>
+      </div>
+      <button id="adSheetClose" class="sheet-close" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="ad-hero">
+      <div>
+        <b>Google Chirp 3 HD AI 성우</b>
+        <span>짧은 광고 1편을 보면 AI 성우 <b id="adUses">1</b>회 이용 · 남은 이용권 <b id="adCreditsLeft">0</b>회</span>
+      </div>
+    </div>
+    <div id="adState" class="key-state key-state--need">
+      <span id="adStateText">광고를 준비하고 있어요…</span>
+    </div>
+    <div class="sheet-actions">
+      <button id="adWatchBtn" class="btn-primary" type="button" disabled>광고 보고 AI 성우 1회 받기</button>
+      <button id="adDeviceBtn" class="btn-outline" type="button">기기 음성으로 듣기</button>
+    </div>
+    <p class="ad-sheet-note">· 광고는 앱인토스 보상형 광고로만 보여요. 광고를 끝까지 봐야 AI 성우 이용권 1회가 쌓여요. (AI 성우를 못 만들면 차감되지 않고, 같은 문장을 다시 들을 때도 차감되지 않아요.)<br>· AI 성우 목소리는 Google Cloud Text-to-Speech(Chirp 3 HD)로 만들어요.</p>
+  </div>
+</div>
+
+<!-- 영상 카드 만들기 (카드 + AI 성우 목소리) 미리보기 -->
+<div id="videoStage" class="video-stage-wrap" hidden role="status" aria-live="polite">
+  <div class="video-stage-card">
+    <canvas id="videoCanvas" width="720" height="900" aria-label="영상 카드 미리보기"></canvas>
+    <p class="video-stage-text"><span class="spinner" aria-hidden="true"></span><span id="videoStageText">영상 카드를 만드는 중…</span></p>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+</body>
+</html>
