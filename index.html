@@ -122,6 +122,7 @@
   .alert--danger{background:var(--danger-bg);border:1px solid var(--danger-line);color:#8F1F24}
   .alert--warn{background:var(--amber-bg);border:1px solid var(--amber-line);color:#7A5200}
   .alert .alert-icon{flex:none;font-size:14px;line-height:1.5}
+  .alert #alertMsg{flex:1 1 auto;min-width:0;word-break:keep-all;overflow-wrap:anywhere}
 
   /* ---------- tab 1 : 방송 작성 ---------- */
   .topic-wrap{position:relative}
@@ -380,6 +381,7 @@
   /* ---------- toast ---------- */
   .toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translate(-50%,14px);z-index:80;max-width:min(88vw,330px);padding:10px 16px;border-radius:999px;background:rgba(11,42,60,.92);color:#fff;font-size:12.5px;font-weight:600;line-height:1.45;text-align:center;opacity:0;pointer-events:none;transition:.22s;box-shadow:0 10px 24px rgba(11,42,60,.25)}
   .toast.is-on{opacity:1;transform:translate(-50%,0)}
+  .toast--long{max-width:min(92vw,390px);padding:12px 16px;border-radius:20px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
 
   /* ---------- iOS hints ---------- */
   .ios-hint{display:none}
@@ -1356,7 +1358,7 @@
       'msg.needKeyGen': '방송 문구를 만들려면 Gemini API 키가 필요합니다. 무료로 받을 수 있어요.',
       'msg.needKeyRefine': '문구를 다듬으려면 Gemini API 키가 필요합니다.',
       'msg.topicFirst': '방송 주제를 먼저 적어 주세요. 예) 광복절 방송, 지하주차장 물청소', 'msg.topicFirstShort': '방송 주제를 적어 주세요.',
-      'msg.generated': '방송 문구를 만들었습니다. 확인해 보세요.', 'msg.generating': '⚡ 초고속 생성 중…',
+      'msg.generated': '방송 문구를 만들었습니다. 확인해 보세요.', 'msg.generating': '⚡ 초고속 생성 중…', 'msg.retrying': '↻ 서버가 잠깐 안 돼서 한 번 더 시도 중…',
       'msg.ref.short': '⚡ 더 짧게 쓰는 중…', 'msg.ref.polite': '⚡ 더 정중하게 다듬는 중…', 'msg.ref.regen': '⚡ 다시 쓰는 중…',
       'msg.done.short': '더 짧게 완료했습니다.', 'msg.done.polite': '더 정중하게 완료했습니다.', 'msg.done.regen': '다시 쓰기 완료했습니다.',
       'msg.makeFirst': '먼저 방송 문구를 만들어 주세요.', 'msg.confirmed': '확정했습니다. [▶ 방송 시작]을 눌러 주세요.',
@@ -1512,7 +1514,7 @@
       'msg.needKeyGen': 'To create an announcement, you need a Gemini API key. You can get one for free.',
       'msg.needKeyRefine': 'To refine the script, you need a Gemini API key.',
       'msg.topicFirst': 'Please enter a topic first. e.g. Water shutoff tomorrow, Garage cleaning', 'msg.topicFirstShort': 'Please enter a topic.',
-      'msg.generated': 'Announcement created. Please review it.', 'msg.generating': '⚡ Generating…',
+      'msg.generated': 'Announcement created. Please review it.', 'msg.generating': '⚡ Generating…', 'msg.retrying': '↻ Retrying once…',
       'msg.ref.short': '⚡ Shortening…', 'msg.ref.polite': '⚡ Polishing…', 'msg.ref.regen': '⚡ Rewriting…',
       'msg.done.short': 'Done — shortened.', 'msg.done.polite': 'Done — more polite.', 'msg.done.regen': 'Done — rewritten.',
       'msg.makeFirst': 'Please create an announcement first.', 'msg.confirmed': 'Confirmed. Tap [▶ Start Broadcast].',
@@ -1668,7 +1670,7 @@
       'msg.needKeyGen': '放送文を作成するには Gemini API キーが必要です。無料で取得できます。',
       'msg.needKeyRefine': '文面を調整するには Gemini API キーが必要です。',
       'msg.topicFirst': '先に放送の用件を入力してください。例）明日の断水のお知らせ、駐車場清掃', 'msg.topicFirstShort': '用件を入力してください。',
-      'msg.generated': '放送文を作成しました。ご確認ください。', 'msg.generating': '⚡ 生成中…',
+      'msg.generated': '放送文を作成しました。ご確認ください。', 'msg.generating': '⚡ 生成中…', 'msg.retrying': '↻ もう一度試しています…',
       'msg.ref.short': '⚡ 短くしています…', 'msg.ref.polite': '⚡ 丁寧に整えています…', 'msg.ref.regen': '⚡ 書き直しています…',
       'msg.done.short': '短く整えました。', 'msg.done.polite': '丁寧に整えました。', 'msg.done.regen': '書き直しました。',
       'msg.makeFirst': '先に放送文を作成してください。', 'msg.confirmed': '確定しました。［▶ 放送開始］を押してください。',
@@ -1824,7 +1826,7 @@
       'msg.needKeyGen': '生成广播稿需要 Gemini API 密钥，可免费获取。',
       'msg.needKeyRefine': '润色稿件需要 Gemini API 密钥。',
       'msg.topicFirst': '请先填写广播事项。例）明天停水通知、地下车库清洗', 'msg.topicFirstShort': '请填写广播事项。',
-      'msg.generated': '广播稿已生成，请查看。', 'msg.generating': '⚡ 正在生成…',
+      'msg.generated': '广播稿已生成，请查看。', 'msg.generating': '⚡ 正在生成…', 'msg.retrying': '↻ 正在重试一次…',
       'msg.ref.short': '⚡ 正在精简…', 'msg.ref.polite': '⚡ 正在润色…', 'msg.ref.regen': '⚡ 正在重写…',
       'msg.done.short': '已精简完成。', 'msg.done.polite': '已润色得更礼貌。', 'msg.done.regen': '已重新生成。',
       'msg.makeFirst': '请先生成广播稿。', 'msg.confirmed': '已确认。请点击[▶ 开始播放]。',
@@ -2526,7 +2528,13 @@
       case 'blocked': return t('err.blocked');
       case 'busy': return t('err.busy');
       case 'cloudupdate': return t('msg.cloudUpdateNeed');
-      case 'clouderr': return t('err.cloudFail', { code: e.status ? ('HTTP ' + e.status) : (e.code || 'error') });
+      case 'clouderr': {
+        var bits = [];
+        if (e.status) bits.push('HTTP ' + e.status);
+        if (e.code) bits.push(String(e.code));
+        if (e.detail) bits.push(String(e.detail));
+        return t('err.cloudFail', { code: bits.length ? bits.join(' · ') : 'error' });
+      }
       default: return t('err.default', { code: (e.status || e.kind || 'error') });
     }
   }
@@ -3247,10 +3255,12 @@
   /* ---------- 작은 도우미 ---------- */
   function toast(msg, ms) {
     if (!el.toast) return;
-    el.toast.textContent = msg;
-    el.toast.className = 'toast is-on';
+    var text = String(msg === null || msg === undefined ? '' : msg);
+    var long = text.length > 34;
+    el.toast.textContent = text;
+    el.toast.className = 'toast is-on' + (long ? ' toast--long' : '');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.toast.className = 'toast'; }, ms || 2600);
+    toastTimer = setTimeout(function () { el.toast.className = 'toast'; }, ms || (long ? 5200 : 2600));
   }
 
   function setAlert(msg) {
@@ -3470,11 +3480,13 @@
         if (!clean) throw makeErr('empty');
         return { text: clean, model: res.json.model || '' };
       }
-      var code = (res.json && res.json.error && res.json.error.code) || '';
+      var errBody = (res.json && res.json.error) || {};
+      var code = errBody.code ? String(errBody.code) : '';
+      var detail = errBody.message ? String(errBody.message).slice(0, 200) : '';
       if (res.status === 404 || res.status === 405) throw makeErr('cloudupdate', { status: res.status });
       if (res.status === 429) throw makeErr('quota', { status: res.status });
       if (res.status === 504 || res.status === 408) throw makeErr('timeout');
-      throw makeErr('clouderr', { status: res.status, code: code });
+      throw makeErr('clouderr', { status: res.status, code: code, detail: detail });
     }, function (err) {
       if (err && err.kind === 'timeout') throw err;
       throw makeErr('network');
@@ -3482,7 +3494,9 @@
   }
 
   /* 기본은 클라우드 Worker로 생성. Worker에 /api/apt-generate가 아직 없거나(404) 실패하면
-     이 기기에 직접 입력해 둔 Gemini 키가 있을 때만 직접 Gemini로 폴백한다. */
+     이 기기에 직접 입력해 둔 Gemini 키가 있을 때만 직접 Gemini로 폴백한다.
+     클라우드가 간헐적으로 400·5xx를 돌려주거나(업스트림 Gemini 일시 오류 등) 연결이 한 번 끊기면
+     0.6초 뒤 한 번만 조용히 다시 시도한다. */
   function produceScript(payload, directPromptFn) {
     function direct() {
       if (!getKey()) return Promise.reject(makeErr('nokey'));
@@ -3495,7 +3509,19 @@
       }
       throw err;
     }
-    return generateViaCloud(payload).then(function (res) { return res.text; }, fallback);
+    function retryable(err) {
+      return !!(err && (err.kind === 'clouderr' || err.kind === 'network'));
+    }
+    function attempt(n) {
+      return generateViaCloud(payload).catch(function (err) {
+        if (retryable(err) && n < 1) {
+          setGenerating(true, t('msg.retrying'));
+          return new Promise(function (resolve) { setTimeout(resolve, 600); }).then(function () { return attempt(n + 1); });
+        }
+        throw err;
+      });
+    }
+    return attempt(0).then(function (res) { return res.text; }, fallback);
   }
 
   function handleGenerateError(err) {
