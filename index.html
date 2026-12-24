@@ -799,6 +799,16 @@
           <span id="voiceStatus" class="voice-status"></span>
         </div>
 
+        <div id="cloudPanel" class="subpanel" hidden>
+          <div class="subpanel-head">
+            <b data-i18n="cloud.head">AI 성우 선택 (Chirp 3 HD · 4종)</b>
+            <span id="cloudBadge" class="badge"><span class="dot"></span><span id="cloudBadgeText" data-i18n="cloud.badge.checking">확인 중…</span></span>
+          </div>
+          <div id="cloudVoiceGrid" class="tcv-grid" role="radiogroup" aria-label="클라우드 AI 성우 선택" data-i18n-aria="cloud.aria"></div>
+          <span id="cloudStatus" class="voice-status"></span>
+          <p class="option-hint" data-i18n="cloud.hint">구글 클라우드 Chirp 3 HD AI 성우로 읽습니다. 가입이나 키 입력 없이 바로 재생되고, 한국어 · English · 日本語 · 中文을 각 나라 말투로 읽어 줍니다.</p>
+        </div>
+
         <div id="superPanel" class="subpanel" hidden>
           <div class="subpanel-head">
             <b data-i18n="voice.super.head">화자 선택 (여성 F1~F5 · 남성 M1~M5)</b>
@@ -944,6 +954,7 @@
       <div id="keyState" class="key-state key-state--need">
         <span aria-hidden="true">🔑</span><span id="keyStateText" data-i18n="key.unverified">미인증</span>
       </div>
+      <p class="option-hint" data-i18n="key.cloud.note">지금은 클라우드 서버로 바로 쓸 수 있어 API 키가 없어도 됩니다. 키를 넣으면 클라우드 대신 이 기기에서 직접 구글 AI를 불러요.</p>
 
       <label class="field-label" for="keyInput" data-i18n="key.label">API 키</label>
       <div class="key-field">
@@ -1048,7 +1059,8 @@
     tcVoice: 'aptBroadcastAi.voiceTypecast.v1',
     tcInherit: 'daeshinMalhae.typecastKey.v1',
     tcInherited: 'aptBroadcastAi.typecastKey.auto.v1',
-    voiceManual: 'aptBroadcastAi.voiceManual.v1'
+    voiceManual: 'aptBroadcastAi.voiceManual.v1',
+    cloudVoice: 'aptBcast.cloudVoice.v1'
   };
 
   /* =====================================================================
@@ -1069,6 +1081,21 @@
   var VOICE_DEVICE = 'device';
   var VOICE_SUPER = 'supertonic';
   var VOICE_TYPECAST = 'typecast';
+  var VOICE_CLOUD = 'cloud';
+  /* 2026-12-24: 아파트보이스 기본 중계 서버 — 대신말해용 Cloudflare Worker의 Gemini·Chirp 3 HD TTS를 그대로 쓴다.
+     /api/tts(lang 미지정=ko)는 이미 살아 있고, /api/apt-generate·다국어 lang은 Worker 재배포 후 켜진다. */
+  var WORKER_BASE = 'https://daeshin-malhae-proxy.aldntm01-say.workers.dev';
+  var CLOUD_TIMEOUT_MS = 45000;
+  var CLOUD_HEALTH_TIMEOUT_MS = 6000;
+  var CLOUD_MAX_CHUNK = 380; /* 긴 안내방송을 나눠 보내는 덩어리 크기 — Chirp 3 HD 응답 시간을 짧게 유지 */
+  var CLOUD_DEFAULT_VOICE = 'brightF';
+  var CLOUD_VOICES = [
+    { id: 'brightF' },   /* 여 · 밝음 — ko/en/ja/zh Chirp3-HD-Kore */
+    { id: 'brightM' },   /* 남 · 밝음 — Chirp3-HD-Charon */
+    { id: 'calmF' },     /* 여 · 차분 — Chirp3-HD-Leda */
+    { id: 'deepM' }      /* 남 · 진중 — Chirp3-HD-Orus */
+  ];
+  var CLOUD_LANG = { ko: 'ko', en: 'en', ja: 'ja', zh: 'zh' };
   var DEFAULT_ST_SPEAKER = 'F1';
   /* 타입캐스트 AI 성우 (TTS) — 키는 사용자가 설정 시트에서 넣고 이 폰의 localStorage에만 저장한다 */
   var TC_TTS_URL = 'https://api.typecast.ai/v1/text-to-speech';
@@ -1205,6 +1232,9 @@
       'meta.desc': '아파트보이스 — 주제만 적으면 AI가 관리사무소 방송 문구를 만들고, Supertonic 무제한 음성(F1~F5·M1~M5)이나 기기 음성으로 바로 읽어 줍니다.',
       'lang.group': '언어 선택',
       'key.unverified': '미인증', 'key.verified': '인증됨', 'key.state.verified': '인증됨 ({k})',
+      'key.cloud': '클라우드 연결됨', 'key.state.cloud': '클라우드 연결됨 — API 키 없이 바로 AI 문구와 음성을 씁니다.',
+      'key.state.cloudKey': '클라우드 연결됨 · 내 API 키도 저장됨 ({k})',
+      'key.cloud.note': '지금은 클라우드 서버로 바로 쓸 수 있어 API 키가 없어도 됩니다. 키를 넣으면 클라우드 대신 이 기기에서 직접 구글 AI를 불러요.',
       'key.state.need': '미인증 — 아래에 API 키를 붙여넣고 [저장]을 눌러 주세요.',
       'tabs.aria': '앱 화면 전환', 'tab.1': '방송 작성', 'tab.2': '음성 송출', 'tab.3': '예문/기록',
       'write.title': '방송 문구 작성', 'field.topic': '방송 주제', 'ph.topic': '예) 광복절 방송 · 내일 단수 안내', 'clear.topic': '주제 지우기',
@@ -1246,6 +1276,22 @@
       'voice.unsupported': '이 브라우저는 음성 출력을 지원하지 않습니다. Chrome·Edge·Safari 최신 버전을 써 주세요.',
       'voice.refreshed': '음성 목록을 새로 고쳤습니다.', 'voice.f': '여성', 'voice.m': '남성',
       'voice.card.tc.name': '🎙 타입캐스트 AI 성우 (아나운서 4종)', 'voice.card.tc.desc': '자연스러운 AI 아나운서 · 무료 월 15,000자',
+      'voice.card.cloud.name': '☁️ 클라우드 AI 성우 (Chirp 3 HD · 4종)', 'voice.card.cloud.desc': '키 입력 없이 바로 · 4개국어 자연스러운 AI 성우',
+      'voice.status.cloud': '‘{name}’ · 클라우드 AI 성우 (Chirp 3 HD)',
+      'voice.status.cloudOff': '클라우드 서버에 연결되지 않았어요 · 기기 기본 음성으로 방송합니다.',
+      'voice.status.cloudNoLang': '이 언어는 클라우드 서버 업데이트가 필요해요 · 지금은 기기 기본 음성으로 방송합니다.',
+      'cloud.head': 'AI 성우 선택 (Chirp 3 HD · 4종)', 'cloud.aria': '클라우드 AI 성우 선택',
+      'cloud.badge.on': '연결됨', 'cloud.badge.off': '오프라인', 'cloud.badge.checking': '확인 중…',
+      'cloud.hint': '구글 클라우드 Chirp 3 HD AI 성우로 읽습니다. 가입이나 키 입력 없이 바로 재생되고, 한국어 · English · 日本語 · 中文을 각 나라 말투로 읽어 줍니다.',
+      'cloud.voice.brightF.name': '밝은 여성', 'cloud.voice.brightF.sub': '여 · 밝음',
+      'cloud.voice.brightM.name': '밝은 남성', 'cloud.voice.brightM.sub': '남 · 밝음',
+      'cloud.voice.calmF.name': '차분한 여성', 'cloud.voice.calmF.sub': '여 · 차분',
+      'cloud.voice.deepM.name': '진중한 남성', 'cloud.voice.deepM.sub': '남 · 진중',
+      'msg.cloudUpdateNeed': '클라우드 서버 업데이트가 필요해요. 지금은 🔑 내 Gemini API 키를 넣으면 바로 쓸 수 있어요.',
+      'msg.cloudOff': '클라우드 서버에 연결되지 않았어요 · 기기 음성으로 방송합니다.',
+      'msg.cloudNoLang': '이 언어는 클라우드 서버 업데이트가 필요해요 · 기기 음성으로 방송합니다.',
+      'msg.cloudFail': '클라우드 AI 성우 연결이 안 돼요 · 기기 음성으로 방송합니다.',
+      'msg.cloudFailDiag': '클라우드 음성 실패({code}) · 기기 음성으로 읽을게요',
       'voice.status.tc': '‘{name}’ · 타입캐스트 AI 성우',
       'voice.status.tcNoKey': '타입캐스트 키가 없어 기기 기본 음성으로 방송합니다.',
       'tc.head': 'AI 성우 선택 (아나운서 4종)', 'tc.aria': '타입캐스트 AI 성우 선택',
@@ -1334,6 +1380,7 @@
       'err.model': '지금 쓸 수 있는 AI 모델을 찾지 못했습니다. 🔑 설정에서 [모델 확인]을 눌러 주세요.', 'err.empty': 'AI가 빈 문구를 보냈습니다. [다시 만들기]를 눌러 주세요.',
       'err.blocked': 'AI가 이 주제로는 문구를 만들지 못했습니다. 표현을 바꿔 다시 시도해 주세요.', 'err.busy': 'AI 서버가 잠시 붐빕니다. 조금 뒤 다시 시도해 주세요.',
       'err.default': '요청을 처리하지 못했습니다. ({code})',
+      'err.cloudFail': '클라우드 AI 서버가 응답하지 않았어요. ({code}) 잠시 뒤 다시 시도해 주세요.',
       'date.today': '오늘', 'dur.zero': '0초', 'dur.sec': '{s}초', 'dur.min': '{m}분', 'dur.minsec': '{m}분 {s}초'
     },
     en: {
@@ -1341,6 +1388,9 @@
       'meta.desc': 'AptVoice — just enter a topic and AI writes a management office announcement, then reads it aloud with unlimited Supertonic voices (F1–F5 · M1–M5) or your device voice.',
       'lang.group': 'Choose language',
       'key.unverified': 'Unverified', 'key.verified': 'Verified', 'key.state.verified': 'Verified ({k})',
+      'key.cloud': 'Cloud connected', 'key.state.cloud': 'Cloud connected — AI scripts and voices work right away without an API key.',
+      'key.state.cloudKey': 'Cloud connected · your API key is also saved ({k})',
+      'key.cloud.note': 'The cloud server works right away, so an API key is optional. If you add one, Google AI is called directly from this device instead of the cloud.',
       'key.state.need': 'Not verified — Paste your API key below and tap [Save].',
       'tabs.aria': 'Switch app screen', 'tab.1': 'Write', 'tab.2': 'Voice', 'tab.3': 'Library',
       'write.title': 'Write Announcement', 'field.topic': 'Topic', 'ph.topic': 'e.g. Water shutoff tomorrow · Holiday greeting', 'clear.topic': 'Clear topic',
@@ -1382,6 +1432,22 @@
       'voice.unsupported': "This browser doesn't support speech output. Please use the latest Chrome, Edge, or Safari.",
       'voice.refreshed': 'Voice list refreshed.', 'voice.f': 'Female', 'voice.m': 'Male',
       'voice.card.tc.name': '🎙 Typecast AI Voices (4 announcers)', 'voice.card.tc.desc': 'Natural AI announcers · 15,000 chars free per month',
+      'voice.card.cloud.name': '☁️ Cloud AI Voices (Chirp 3 HD · 4)', 'voice.card.cloud.desc': 'No key needed · natural AI voices in 4 languages',
+      'voice.status.cloud': '“{name}” · Cloud AI voice (Chirp 3 HD)',
+      'voice.status.cloudOff': 'Cloud server is unreachable · broadcasting with the device voice.',
+      'voice.status.cloudNoLang': 'This language needs a cloud server update · broadcasting with the device voice for now.',
+      'cloud.head': 'Choose AI voice (Chirp 3 HD · 4)', 'cloud.aria': 'Choose cloud AI voice',
+      'cloud.badge.on': 'Connected', 'cloud.badge.off': 'Offline', 'cloud.badge.checking': 'Checking…',
+      'cloud.hint': 'Reads with Google Cloud Chirp 3 HD AI voices. Plays right away with no sign-up or key, in Korean · English · Japanese · Chinese with native pronunciation.',
+      'cloud.voice.brightF.name': 'Bright female', 'cloud.voice.brightF.sub': 'Female · bright',
+      'cloud.voice.brightM.name': 'Bright male', 'cloud.voice.brightM.sub': 'Male · bright',
+      'cloud.voice.calmF.name': 'Calm female', 'cloud.voice.calmF.sub': 'Female · calm',
+      'cloud.voice.deepM.name': 'Deep male', 'cloud.voice.deepM.sub': 'Male · deep',
+      'msg.cloudUpdateNeed': 'The cloud server needs an update. For now, add your own 🔑 Gemini API key to keep going.',
+      'msg.cloudOff': 'Cloud server is unreachable · broadcasting with the device voice.',
+      'msg.cloudNoLang': 'This language needs a cloud server update · broadcasting with the device voice.',
+      'msg.cloudFail': 'Cloud AI voice is unreachable · broadcasting with the device voice.',
+      'msg.cloudFailDiag': 'Cloud voice failed ({code}) · reading with the device voice',
       'voice.status.tc': '“{name}” · Typecast AI voice',
       'voice.status.tcNoKey': 'No Typecast key — broadcasting with the device default voice.',
       'tc.head': 'Choose AI voice (4 announcers)', 'tc.aria': 'Choose Typecast AI voice',
@@ -1470,6 +1536,7 @@
       'err.model': 'Could not find an AI model available now. Tap [Check models] in 🔑 settings.', 'err.empty': 'The AI returned an empty script. Please tap [Redo].',
       'err.blocked': 'The AI could not write a script for this topic. Try rephrasing it.', 'err.busy': 'The AI server is busy right now. Please try again shortly.',
       'err.default': 'Could not process the request. ({code})',
+      'err.cloudFail': 'The cloud AI server did not respond. ({code}) Please try again in a moment.',
       'date.today': 'Today', 'dur.zero': '0s', 'dur.sec': '{s}s', 'dur.min': '{m}m', 'dur.minsec': '{m}m {s}s'
     },
     ja: {
@@ -1477,6 +1544,9 @@
       'meta.desc': 'アパートボイス — 用件を入力するだけで AI が管理事務所の放送文を作成し、Supertonic の無制限音声（F1〜F5・M1〜M5）または端末の音声ですぐに読み上げます。',
       'lang.group': '言語を選択',
       'key.unverified': '未認証', 'key.verified': '認証済み', 'key.state.verified': '認証済み（{k}）',
+      'key.cloud': 'クラウド接続済み', 'key.state.cloud': 'クラウド接続済み — APIキーなしでAI文面と音声をすぐ使えます。',
+      'key.state.cloudKey': 'クラウド接続済み・自分のAPIキーも保存済み（{k}）',
+      'key.cloud.note': '今はクラウドサーバーですぐ使えるため、APIキーはなくても大丈夫です。キーを入れると、クラウドの代わりにこの端末から直接Google AIを呼び出します。',
       'key.state.need': '未認証 — 下に API キーを貼り付けて［保存］を押してください。',
       'tabs.aria': '画面の切り替え', 'tab.1': '放送作成', 'tab.2': '音声放送', 'tab.3': '例文・記録',
       'write.title': '放送文の作成', 'field.topic': '放送の用件', 'ph.topic': '例）明日の断水・年末のご挨拶', 'clear.topic': '用件を消去',
@@ -1518,6 +1588,22 @@
       'voice.unsupported': 'このブラウザは音声出力に対応していません。最新の Chrome・Edge・Safari をお使いください。',
       'voice.refreshed': '音声リストを更新しました。', 'voice.f': '女性', 'voice.m': '男性',
       'voice.card.tc.name': '🎙 タイプキャスト AI 音声（アナウンサー4種）', 'voice.card.tc.desc': '自然な AI アナウンサー・無料 月15,000文字',
+      'voice.card.cloud.name': '☁️ クラウドAI音声（Chirp 3 HD・4種）', 'voice.card.cloud.desc': 'キー不要ですぐ再生・4言語の自然なAI音声',
+      'voice.status.cloud': '「{name}」・クラウドAI音声（Chirp 3 HD）',
+      'voice.status.cloudOff': 'クラウドサーバーに接続できません・端末の音声で放送します。',
+      'voice.status.cloudNoLang': 'この言語はクラウドサーバーの更新が必要です・今は端末の音声で放送します。',
+      'cloud.head': 'AI音声の選択（Chirp 3 HD・4種）', 'cloud.aria': 'クラウドAI音声の選択',
+      'cloud.badge.on': '接続済み', 'cloud.badge.off': 'オフライン', 'cloud.badge.checking': '確認中…',
+      'cloud.hint': 'Google Cloud の Chirp 3 HD AI音声で読み上げます。登録やキー入力なしですぐ再生され、韓国語・英語・日本語・中国語をそれぞれ自然な発音で読みます。',
+      'cloud.voice.brightF.name': '明るい女性', 'cloud.voice.brightF.sub': '女性・明るい',
+      'cloud.voice.brightM.name': '明るい男性', 'cloud.voice.brightM.sub': '男性・明るい',
+      'cloud.voice.calmF.name': '落ち着いた女性', 'cloud.voice.calmF.sub': '女性・落ち着き',
+      'cloud.voice.deepM.name': '重厚な男性', 'cloud.voice.deepM.sub': '男性・重厚',
+      'msg.cloudUpdateNeed': 'クラウドサーバーの更新が必要です。今は🔑ご自分のGemini APIキーを入れると使えます。',
+      'msg.cloudOff': 'クラウドサーバーに接続できません・端末の音声で放送します。',
+      'msg.cloudNoLang': 'この言語はクラウドサーバーの更新が必要です・端末の音声で放送します。',
+      'msg.cloudFail': 'クラウドAI音声に接続できません・端末の音声で放送します。',
+      'msg.cloudFailDiag': 'クラウド音声に失敗（{code}）・端末の音声で読み上げます',
       'voice.status.tc': '「{name}」・タイプキャスト AI 音声',
       'voice.status.tcNoKey': 'タイプキャストのキーがないため、端末の標準音声で放送します。',
       'tc.head': 'AI 音声の選択（アナウンサー4種）', 'tc.aria': 'タイプキャスト AI 音声の選択',
@@ -1606,6 +1692,7 @@
       'err.model': '今使える AI モデルが見つかりませんでした。🔑 設定で［モデル確認］を押してください。', 'err.empty': 'AI が空の文面を返しました。［作り直す］を押してください。',
       'err.blocked': 'AI がこの用件では文面を作成できませんでした。表現を変えてお試しください。', 'err.busy': 'AI サーバーが混み合っています。少し経ってからお試しください。',
       'err.default': 'リクエストを処理できませんでした。（{code}）',
+      'err.cloudFail': 'クラウドAIサーバーが応答しませんでした。（{code}）少し待ってからもう一度お試しください。',
       'date.today': '今日', 'dur.zero': '0秒', 'dur.sec': '{s}秒', 'dur.min': '{m}分', 'dur.minsec': '{m}分{s}秒'
     },
     zh: {
@@ -1613,6 +1700,9 @@
       'meta.desc': '公寓播报 — 只需填写广播事项，AI 即可生成物业服务中心格式的通知稿，并用 Supertonic 无限量语音（F1～F5 · M1～M5）或设备自带语音朗读。',
       'lang.group': '选择语言',
       'key.unverified': '未认证', 'key.verified': '已认证', 'key.state.verified': '已认证（{k}）',
+      'key.cloud': '云端已连接', 'key.state.cloud': '云端已连接 — 无需 API 密钥即可生成 AI 文稿和语音。',
+      'key.state.cloudKey': '云端已连接 · 也已保存自己的 API 密钥（{k}）',
+      'key.cloud.note': '现在可直接使用云端服务器，不需要 API 密钥。填写密钥后，将改为由本机直接调用 Google AI，而不是云端。',
       'key.state.need': '未认证 — 请在下方粘贴 API 密钥并点击[保存]。',
       'tabs.aria': '切换页面', 'tab.1': '广播撰写', 'tab.2': '语音播放', 'tab.3': '例文·记录',
       'write.title': '撰写广播稿', 'field.topic': '广播事项', 'ph.topic': '例）明天停水通知 · 节日问候', 'clear.topic': '清空事项',
@@ -1654,6 +1744,22 @@
       'voice.unsupported': '此浏览器不支持语音输出，请使用最新版 Chrome、Edge 或 Safari。',
       'voice.refreshed': '已刷新语音列表。', 'voice.f': '女声', 'voice.m': '男声',
       'voice.card.tc.name': '🎙 Typecast AI 配音（4位播音员）', 'voice.card.tc.desc': '自然的 AI 播音员 · 免费每月 15,000 字',
+      'voice.card.cloud.name': '☁️ 云端 AI 语音（Chirp 3 HD · 4种）', 'voice.card.cloud.desc': '无需密钥直接播放 · 4国语言自然 AI 语音',
+      'voice.status.cloud': '“{name}” · 云端 AI 语音（Chirp 3 HD）',
+      'voice.status.cloudOff': '云端服务器未连接 · 将使用设备语音播报。',
+      'voice.status.cloudNoLang': '该语言需要更新云端服务器 · 目前使用设备语音播报。',
+      'cloud.head': '选择 AI 语音（Chirp 3 HD · 4种）', 'cloud.aria': '选择云端 AI 语音',
+      'cloud.badge.on': '已连接', 'cloud.badge.off': '离线', 'cloud.badge.checking': '检查中…',
+      'cloud.hint': '使用 Google Cloud Chirp 3 HD AI 语音朗读。无需注册或输入密钥即可播放，韩语·英语·日语·中文均以地道发音朗读。',
+      'cloud.voice.brightF.name': '明亮女声', 'cloud.voice.brightF.sub': '女 · 明亮',
+      'cloud.voice.brightM.name': '明亮男声', 'cloud.voice.brightM.sub': '男 · 明亮',
+      'cloud.voice.calmF.name': '沉稳女声', 'cloud.voice.calmF.sub': '女 · 沉稳',
+      'cloud.voice.deepM.name': '浑厚男声', 'cloud.voice.deepM.sub': '男 · 浑厚',
+      'msg.cloudUpdateNeed': '需要更新云端服务器。目前可输入自己的 🔑 Gemini API 密钥继续使用。',
+      'msg.cloudOff': '云端服务器未连接 · 将使用设备语音播报。',
+      'msg.cloudNoLang': '该语言需要更新云端服务器 · 将使用设备语音播报。',
+      'msg.cloudFail': '云端 AI 语音未连接 · 将使用设备语音播报。',
+      'msg.cloudFailDiag': '云端语音失败（{code}）· 将使用设备语音朗读',
       'voice.status.tc': '“{name}” · Typecast AI 配音',
       'voice.status.tcNoKey': '没有 Typecast 密钥，将使用设备默认语音播放。',
       'tc.head': '选择 AI 配音（4位播音员）', 'tc.aria': '选择 Typecast AI 配音',
@@ -1742,6 +1848,7 @@
       'err.model': '未找到当前可用的 AI 模型。请在 🔑 设置中点击[检查模型]。', 'err.empty': 'AI 返回了空稿件，请点击[重新生成]。',
       'err.blocked': 'AI 无法就此事项生成稿件，请换种说法再试。', 'err.busy': 'AI 服务器暂时繁忙，请稍后再试。',
       'err.default': '无法处理请求。（{code}）',
+      'err.cloudFail': '云端 AI 服务器没有响应。（{code}）请稍后再试。',
       'date.today': '今天', 'dur.zero': '0秒', 'dur.sec': '{s}秒', 'dur.min': '{m}分', 'dur.minsec': '{m}分{s}秒'
     }
   };
@@ -2418,6 +2525,8 @@
       case 'empty': return t('err.empty');
       case 'blocked': return t('err.blocked');
       case 'busy': return t('err.busy');
+      case 'cloudupdate': return t('msg.cloudUpdateNeed');
+      case 'clouderr': return t('err.cloudFail', { code: e.status ? ('HTTP ' + e.status) : (e.code || 'error') });
       default: return t('err.default', { code: (e.status || e.kind || 'error') });
     }
   }
@@ -2718,6 +2827,7 @@
     'nowReading', 'playBtn', 'playLabel', 'pauseBtn', 'pauseLabel', 'stopBtn', 'rateSlider', 'rateValue',
     'repeatHint', 'superPanel', 'superBadge', 'superLangNote', 'stSpeakerGrid', 'stUrlInput', 'stCheckBtn', 'stStatus',
     'tcPanel', 'tcBadge', 'tcBadgeText', 'tcVoiceGrid', 'tcKeyBtn', 'tcStatus', 'tcSection', 'tcKeyState', 'tcKeyInput', 'tcKeyPeek', 'tcKeySave', 'tcKeyDelete', 'tcKeyMsg',
+    'cloudPanel', 'cloudBadge', 'cloudBadgeText', 'cloudVoiceGrid', 'cloudStatus',
     'keyBtn', 'keyBtnText', 'alertBox', 'alertMsg', 'keySheet', 'keySheetClose', 'keyState', 'keyStateText',
     'keyInput', 'peekBtn', 'keySaveBtn', 'keyTestBtn', 'keyDeleteBtn', 'keyTestResult', 'modelSelect',
     'modelListBtn', 'modelHint', 'toast'];
@@ -2737,6 +2847,12 @@
     voiceAuto: true,
     tcInherited: false,
     tcKeyBad: false,
+    cloudChecked: false,
+    cloudOk: false,
+    cloudTts: false,
+    cloudApt: false,
+    cloudLangs: [],
+    cloudPromise: null,
     model: 'auto',
     tab: 'tab1',
     status: { kind: 'idle', key: 'status.idle' }
@@ -2749,11 +2865,16 @@
   /* 저장된 값이 알 수 없는 값(예전 AI 보이스 값 포함)이면 빈 값으로 돌려준다 */
   function storedVoice() {
     var v = trim(lsGet(LS.aiVoice));
-    return (v === VOICE_SUPER || v === VOICE_DEVICE || v === VOICE_TYPECAST) ? v : '';
+    return (v === VOICE_SUPER || v === VOICE_DEVICE || v === VOICE_TYPECAST || v === VOICE_CLOUD) ? v : '';
   }
 
   function currentVoice() {
     return storedVoice() || VOICE_DEVICE;
+  }
+
+  /* 클라우드 AI 성우(Worker → Google Chirp 3 HD) 음성인지 */
+  function isCloudVoice() {
+    return currentVoice() === VOICE_CLOUD;
   }
 
   /* Supertonic 무제한(F1~F5 · M1~M5) 음성인지 */
@@ -2832,6 +2953,132 @@
 
   var TICK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
+  /* ---------- 클라우드 AI 성우 (Cloudflare Worker → Google Chirp 3 HD) ---------- */
+  function cloudVoiceById(id) {
+    for (var i = 0; i < CLOUD_VOICES.length; i++) {
+      if (CLOUD_VOICES[i].id === id) return CLOUD_VOICES[i];
+    }
+    return null;
+  }
+
+  function currentCloudVoice() {
+    var s = trim(lsGet(LS.cloudVoice));
+    return cloudVoiceById(s) ? s : CLOUD_DEFAULT_VOICE;
+  }
+
+  function cloudVoiceName(id) {
+    var v = cloudVoiceById(id) || cloudVoiceById(CLOUD_DEFAULT_VOICE);
+    return t('cloud.voice.' + v.id + '.name') + ' · ' + t('cloud.voice.' + v.id + '.sub');
+  }
+
+  function cloudLangCode() {
+    return CLOUD_LANG[currentLang] || 'ko';
+  }
+
+  /* 지금 언어를 클라우드 TTS로 읽을 수 있는지 (재배포 전 Worker는 ko만 지원) */
+  function cloudLangSupported() {
+    if (!state.cloudOk || !state.cloudTts) return false;
+    var langs = state.cloudLangs && state.cloudLangs.length ? state.cloudLangs : ['ko'];
+    return langs.indexOf(cloudLangCode()) !== -1;
+  }
+
+  function renderCloudVoices() {
+    if (!el.cloudVoiceGrid) return;
+    var cur = currentCloudVoice();
+    el.cloudVoiceGrid.innerHTML = '';
+    for (var i = 0; i < CLOUD_VOICES.length; i++) {
+      var v = CLOUD_VOICES[i];
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tcv-btn' + (v.id === cur ? ' is-on' : '');
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', v.id === cur ? 'true' : 'false');
+      b.setAttribute('data-cloudvoice', v.id);
+      var n = document.createElement('span');
+      n.className = 'tcv-name';
+      n.textContent = t('cloud.voice.' + v.id + '.name');
+      var s = document.createElement('span');
+      s.className = 'tcv-sub';
+      s.textContent = t('cloud.voice.' + v.id + '.sub');
+      b.appendChild(n);
+      b.appendChild(s);
+      el.cloudVoiceGrid.appendChild(b);
+    }
+  }
+
+  function updateCloudUI() {
+    if (el.cloudBadgeText) {
+      el.cloudBadgeText.textContent = state.cloudOk ? t('cloud.badge.on') : (state.cloudChecked ? t('cloud.badge.off') : t('cloud.badge.checking'));
+    }
+    if (el.cloudBadge) {
+      el.cloudBadge.className = state.cloudOk ? 'badge ok' : (state.cloudChecked ? 'badge warn' : 'badge');
+    }
+    if (el.cloudStatus) {
+      if (!state.cloudOk || !state.cloudTts) {
+        el.cloudStatus.textContent = state.cloudChecked ? t('voice.status.cloudOff') : t('cloud.badge.checking');
+        el.cloudStatus.className = 'voice-status ' + (state.cloudChecked ? 'is-warn' : '');
+      } else if (!cloudLangSupported()) {
+        el.cloudStatus.textContent = t('voice.status.cloudNoLang');
+        el.cloudStatus.className = 'voice-status is-warn';
+      } else {
+        el.cloudStatus.textContent = t('voice.status.cloud', { name: cloudVoiceName(currentCloudVoice()) });
+        el.cloudStatus.className = 'voice-status is-hi';
+      }
+    }
+  }
+
+  /* 사용자가 직접 목소리를 고른 적이 없을 때의 기본값: 클라우드 TTS가 살아 있으면 클라우드, 아니면 기기 음성 */
+  function applyCloudDefault() {
+    if (state.voiceAuto) {
+      if (state.cloudOk && state.cloudTts) {
+        state.voiceAuto = false;
+        lsSet(LS.aiVoice, VOICE_CLOUD);
+      } else if (state.cloudChecked) {
+        state.voiceAuto = false;
+        lsSet(LS.aiVoice, VOICE_DEVICE);
+      }
+    }
+    renderVoiceCards();
+    syncVoiceUI();
+    updateKeyUI();
+  }
+
+  /* Worker 상태 확인 — 클라우드 AI 문구(/api/apt-generate)와 다국어 음성(/api/tts) 지원 여부 */
+  function checkWorker() {
+    if (state.cloudPromise) return state.cloudPromise;
+    state.cloudChecked = false;
+    updateCloudUI();
+    updateVoiceStatus();
+    state.cloudPromise = withTimeout(fetch(WORKER_BASE + '/api/health', { method: 'GET', cache: 'no-store' }), CLOUD_HEALTH_TIMEOUT_MS)
+      .then(function (res) { return readResponse(res); })
+      .then(function (res) {
+        var caps = res.ok && res.json && res.json.capabilities ? res.json.capabilities : null;
+        var ok = !!(res.ok && res.json && res.json.ok);
+        state.cloudOk = ok;
+        state.cloudChecked = true;
+        state.cloudTts = !!(ok && caps && caps.tts);
+        state.cloudApt = !!(ok && caps && caps.aptGenerate);
+        state.cloudLangs = (ok && caps && Object.prototype.toString.call(caps.ttsLangs) === '[object Array]' && caps.ttsLangs.length)
+          ? caps.ttsLangs
+          : ((ok && res.json && Object.prototype.toString.call(res.json.ttsLangs) === '[object Array]' && res.json.ttsLangs.length)
+            ? res.json.ttsLangs
+            : (state.cloudTts ? ['ko'] : []));
+        state.cloudPromise = null;
+        applyCloudDefault();
+        return state.cloudOk;
+      }, function () {
+        state.cloudOk = false;
+        state.cloudChecked = true;
+        state.cloudTts = false;
+        state.cloudApt = false;
+        state.cloudLangs = [];
+        state.cloudPromise = null;
+        applyCloudDefault();
+        return false;
+      });
+    return state.cloudPromise;
+  }
+
   function renderVoiceCards() {
     if (!el.aiVoiceGrid) return;
     var cur = currentVoice();
@@ -2862,6 +3109,7 @@
       el.aiVoiceGrid.appendChild(b);
     }
 
+    addCard(VOICE_CLOUD, t('voice.card.cloud.name'), t('voice.card.cloud.desc'));
     addCard(VOICE_TYPECAST, t('voice.card.tc.name'), t('voice.card.tc.desc'));
     addCard(VOICE_SUPER, t('voice.card.super.name'), t('voice.card.super.desc'));
     addCard(VOICE_DEVICE, t('voice.card.device.name'), t('voice.card.device.desc'));
@@ -2984,12 +3232,14 @@
     el.superLangNote.textContent = show ? t('voice.super.zhNote') : '';
   }
 
-  /* 목소리 선택에 따라 기기 음성 선택줄·Supertonic 패널·타입캐스트 패널을 보이거나 숨긴다 */
+  /* 목소리 선택에 따라 기기 음성 선택줄·클라우드·Supertonic·타입캐스트 패널을 보이거나 숨긴다 */
   function syncVoiceUI() {
     if (el.deviceVoiceRow) el.deviceVoiceRow.hidden = currentVoice() !== VOICE_DEVICE;
+    if (el.cloudPanel) el.cloudPanel.hidden = !isCloudVoice();
     if (el.superPanel) el.superPanel.hidden = !isSuperVoice();
     if (el.tcPanel) el.tcPanel.hidden = !isTypecastVoice();
     syncSuperLangNote();
+    updateCloudUI();
     updateTcUI();
     updateVoiceStatus();
   }
@@ -3074,7 +3324,13 @@
 
   function updateKeyUI() {
     var key = getKey();
-    if (key) {
+    if (state.cloudOk) {
+      el.keyBtn.className = 'key-btn key-btn--ok';
+      el.keyBtnText.textContent = t('key.cloud');
+      el.keyState.className = 'key-state key-state--ok';
+      el.keyStateText.textContent = key ? t('key.state.cloudKey', { k: maskedKey(key) }) : t('key.state.cloud');
+      el.keyDeleteBtn.hidden = !key;
+    } else if (key) {
       el.keyBtn.className = 'key-btn key-btn--ok';
       el.keyBtnText.textContent = t('key.verified');
       el.keyState.className = 'key-state key-state--ok';
@@ -3183,12 +3439,78 @@
     scrollTo(el.scriptCard);
   }
 
-  function doGenerate() {
-    if (state.generating) return;
-    if (!getKey()) {
-      openKeySheet(t('msg.needKeyGen'));
+  /* ---------- 클라우드 AI 문구 생성 (Cloudflare Worker /api/apt-generate) ---------- */
+  function cloudAptPayload(extra) {
+    var toneNow = currentTone();
+    var p = {
+      topic: trim(el.topicInput.value),
+      details: trim(el.extraInput.value),
+      aptName: trim(el.complexInput.value),
+      lang: currentLang,
+      formatHint: toneNow,
+      tone: toneNow,
+      mode: 'new'
+    };
+    if (extra) {
+      for (var k in extra) {
+        if (Object.prototype.hasOwnProperty.call(extra, k)) p[k] = extra[k];
+      }
+    }
+    return p;
+  }
+
+  function generateViaCloud(payload) {
+    return withTimeout(fetch(WORKER_BASE + '/api/apt-generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }), REQ_TIMEOUT_MS).then(readResponse).then(function (res) {
+      if (res.ok && res.json && res.json.ok && typeof res.json.text === 'string' && res.json.text) {
+        var clean = AB.cleanScript(res.json.text, payload.lang);
+        if (!clean) throw makeErr('empty');
+        return { text: clean, model: res.json.model || '' };
+      }
+      var code = (res.json && res.json.error && res.json.error.code) || '';
+      if (res.status === 404 || res.status === 405) throw makeErr('cloudupdate', { status: res.status });
+      if (res.status === 429) throw makeErr('quota', { status: res.status });
+      if (res.status === 504 || res.status === 408) throw makeErr('timeout');
+      throw makeErr('clouderr', { status: res.status, code: code });
+    }, function (err) {
+      if (err && err.kind === 'timeout') throw err;
+      throw makeErr('network');
+    });
+  }
+
+  /* 기본은 클라우드 Worker로 생성. Worker에 /api/apt-generate가 아직 없거나(404) 실패하면
+     이 기기에 직접 입력해 둔 Gemini 키가 있을 때만 직접 Gemini로 폴백한다. */
+  function produceScript(payload, directPromptFn) {
+    function direct() {
+      if (!getKey()) return Promise.reject(makeErr('nokey'));
+      return generateScript(directPromptFn(), lsGet(LS.model));
+    }
+    function fallback(err) {
+      var kind = err && err.kind;
+      if (getKey() && (kind === 'cloudupdate' || kind === 'clouderr' || kind === 'network' || kind === 'quota' || kind === 'timeout' || kind === 'empty')) {
+        return direct();
+      }
+      throw err;
+    }
+    return generateViaCloud(payload).then(function (res) { return res.text; }, fallback);
+  }
+
+  function handleGenerateError(err) {
+    setGenerating(false);
+    if (err && err.kind === 'cloudupdate') {
+      setAlert(apiMessage(err));
+      toast(t('msg.cloudUpdateNeed'), 4200);
+      openKeySheet(apiMessage(err));
       return;
     }
+    showError(err);
+  }
+
+  function doGenerate() {
+    if (state.generating) return;
     var topic = trim(el.topicInput.value);
     if (!topic) {
       setAlert(t('msg.topicFirst'));
@@ -3197,23 +3519,23 @@
       return;
     }
     saveSettings();
-    var prompt = AB.buildPrompt({
-      topic: topic,
-      complex: el.complexInput.value,
-      extra: el.extraInput.value,
-      tone: currentTone(),
-      lang: currentLang
-    });
+    var payload = cloudAptPayload({ mode: 'new' });
+    function directPromptFn() {
+      return AB.buildPrompt({
+        topic: topic,
+        complex: el.complexInput.value,
+        extra: el.extraInput.value,
+        tone: currentTone(),
+        lang: currentLang
+      });
+    }
     setAlert(null);
     setGenerating(true, t('msg.generating'));
-    generateScript(prompt, lsGet(LS.model)).then(function (text) {
+    produceScript(payload, directPromptFn).then(function (text) {
       setGenerating(false);
       applyScript(text);
       toast(t('msg.generated'));
-    }, function (err) {
-      setGenerating(false);
-      showError(err);
-    });
+    }, handleGenerateError);
   }
 
   function doRefine(mode) {
@@ -3224,36 +3546,30 @@
       el.scriptArea.focus();
       return;
     }
-    if (!getKey()) {
-      openKeySheet(t('msg.needKeyRefine'));
-      return;
-    }
     var topic = trim(el.topicInput.value);
-    var prompt;
-    if (mode === 'regen' && topic) {
-      prompt = AB.buildPrompt({
-        topic: topic,
-        complex: el.complexInput.value,
-        extra: el.extraInput.value,
-        tone: currentTone(),
-        rewrite: true,
-        lang: currentLang
-      });
-    } else {
-      prompt = AB.buildRefinePrompt({ script: script, mode: mode, tone: currentTone(), lang: currentLang });
+    var payload = cloudAptPayload({ mode: mode, script: script });
+    function directPromptFn() {
+      if (mode === 'regen' && topic) {
+        return AB.buildPrompt({
+          topic: topic,
+          complex: el.complexInput.value,
+          extra: el.extraInput.value,
+          tone: currentTone(),
+          rewrite: true,
+          lang: currentLang
+        });
+      }
+      return AB.buildRefinePrompt({ script: script, mode: mode, tone: currentTone(), lang: currentLang });
     }
     var labelKey = mode === 'shorter' ? 'msg.ref.short' : (mode === 'polite' ? 'msg.ref.polite' : 'msg.ref.regen');
     var doneKey = mode === 'shorter' ? 'msg.done.short' : (mode === 'polite' ? 'msg.done.polite' : 'msg.done.regen');
     setAlert(null);
     setGenerating(true, t(labelKey));
-    generateScript(prompt, lsGet(LS.model)).then(function (text) {
+    produceScript(payload, directPromptFn).then(function (text) {
       setGenerating(false);
       applyScript(text);
       toast(t(doneKey));
-    }, function (err) {
-      setGenerating(false);
-      showError(err);
-    });
+    }, handleGenerateError);
   }
 
   function onScriptInput(src) {
@@ -3557,6 +3873,22 @@
   }
 
   function updateVoiceStatus() {
+    if (isCloudVoice()) {
+      if (!state.cloudChecked && state.cloudPromise) {
+        el.voiceStatus.textContent = t('cloud.badge.checking');
+        el.voiceStatus.className = 'voice-status';
+      } else if (!state.cloudOk || !state.cloudTts) {
+        el.voiceStatus.textContent = t('voice.status.cloudOff');
+        el.voiceStatus.className = 'voice-status is-warn';
+      } else if (!cloudLangSupported()) {
+        el.voiceStatus.textContent = t('voice.status.cloudNoLang');
+        el.voiceStatus.className = 'voice-status is-warn';
+      } else {
+        el.voiceStatus.textContent = t('voice.status.cloud', { name: cloudVoiceName(currentCloudVoice()) });
+        el.voiceStatus.className = 'voice-status is-hi';
+      }
+      return;
+    }
     if (isTypecastVoice()) {
       if (!getTcKey()) {
         el.voiceStatus.textContent = t('voice.status.tcNoKey');
@@ -3651,6 +3983,9 @@
     tcActive: false,     // 이번 방송을 타입캐스트 AI 성우로 읽는 중인지
     tcChunks: [],        // 타입캐스트로 보낸 덩어리(2,000자 이하)
     tcIndex: 0,
+    cloudActive: false,  // 이번 방송을 클라우드 AI 성우(Worker → Chirp 3 HD)로 읽는 중인지
+    cloudChunks: [],     // 클라우드로 보낸 덩어리(560자 이하)
+    cloudIndex: 0,
     errors: 0,
     pausedLabel: false
   };
@@ -3742,6 +4077,9 @@
     revokeSuperUrls();
     tcStopSound();
     speech.tcActive = false;
+    speech.cloudActive = false;
+    speech.cloudChunks = [];
+    speech.cloudIndex = 0;
     setButtons(false);
     el.pauseLabel.textContent = t('btn.pause');
     setNowReading('');
@@ -3757,12 +4095,14 @@
         if (session !== speech.session) return;
         speech.index = 0;
         speech.tcIndex = 0;
+        speech.cloudIndex = 0;
         readNext(session);
       }, 1400);
       return;
     }
     speech.state = 'idle';
     speech.tcActive = false;
+    speech.cloudActive = false;
     setButtons(false);
     setStatus('ended', 'status.ended');
     setNowReading('');
@@ -3771,6 +4111,7 @@
   function readNext(session) {
     if (session !== speech.session) return;
     if (speech.tcActive) { readTypecast(session); return; }
+    if (speech.cloudActive) { readCloud(session); return; }
     if (speech.index >= speech.sentences.length) { finishReading(session); return; }
     var i = speech.index;
     setNowReading(speech.sentences[i], i, speech.sentences.length);
@@ -3906,6 +4247,142 @@
         toast(t('msg.superOff'));
       }
       speakOne(session, i);
+    });
+  }
+
+  /* --- 클라우드 AI 성우 (Cloudflare Worker → Google Chirp 3 HD) — 서버에서 MP3를 받아 재생, 실패하면 기기 음성으로 폴백 --- */
+  /* 긴 방송문을 560자 이하 덩어리로 나눈다 (재배포 전 Worker의 600자 상한에도 안전).
+     startIdx는 폴백 시 이어 읽을 기기 음성 문장 위치다. */
+  function cloudBuildChunks(text) {
+    text = trim(text);
+    if (text.length <= CLOUD_MAX_CHUNK) return [{ text: text, startIdx: 0 }];
+    var sentences = AB.splitSentences(text, 90);
+    var chunks = [];
+    var cur = '';
+    var start = 0;
+    for (var i = 0; i < sentences.length; i++) {
+      var s = sentences[i];
+      if (s.length > CLOUD_MAX_CHUNK) {
+        if (cur) { chunks.push({ text: cur, startIdx: start }); cur = ''; }
+        var parts = hardSplit(s, CLOUD_MAX_CHUNK);
+        for (var p = 0; p < parts.length; p++) chunks.push({ text: parts[p], startIdx: i });
+        start = i + 1;
+        continue;
+      }
+      var next = cur ? (cur + '\n' + s) : s;
+      if (cur && next.length > CLOUD_MAX_CHUNK) { chunks.push({ text: cur, startIdx: start }); cur = s; start = i; }
+      else cur = next;
+    }
+    if (cur) chunks.push({ text: cur, startIdx: start });
+    return chunks;
+  }
+
+  function cloudErrCode(err) {
+    if (!err) return 'error';
+    if (typeof err.status === 'number' && err.status) return 'HTTP ' + err.status;
+    return err.kind || 'error';
+  }
+
+  function cloudEnsureAudio(i, text) {
+    if (speech.urls[i]) return Promise.resolve(speech.urls[i]);
+    if (speech.inflight[i]) return speech.inflight[i];
+    var body = {
+      text: text,
+      voice: currentCloudVoice() || CLOUD_DEFAULT_VOICE,
+      lang: cloudLangCode(),
+      speakingRate: clamp(state.rate, 0.7, 1.3),
+      tone: 'firm' /* speakingRate를 모르는 옛 Worker에서도 1.02배로 읽게 하는 호환값 */
+    };
+    var p = withTimeout(fetch(WORKER_BASE + '/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }), CLOUD_TIMEOUT_MS).then(function (res) {
+      if (!res || !res.ok) {
+        return (res && res.text ? res.text() : Promise.resolve('')).then(function (txt) {
+          throw makeErr('cloudhttp', { status: res ? res.status : 0, message: String(txt || '').slice(0, 160) });
+        }, function () {
+          throw makeErr('cloudhttp', { status: res ? res.status : 0 });
+        });
+      }
+      return res.blob();
+    }).then(function (blob) {
+      if (!blob || !blob.size) throw makeErr('cloudempty');
+      var url = URL.createObjectURL(blob);
+      speech.urls[i] = url;
+      delete speech.inflight[i];
+      return url;
+    }, function (err) {
+      delete speech.inflight[i];
+      if (err && err.kind) throw err;
+      throw makeErr('cloudnet');
+    });
+    speech.inflight[i] = p;
+    return p;
+  }
+
+  function cloudPrefetch(i) {
+    if (i < 0 || i >= speech.cloudChunks.length) return;
+    if (speech.urls[i] || speech.inflight[i]) return;
+    cloudEnsureAudio(i, speech.cloudChunks[i].text).then(function () { /* 미리 받아 둠 */ }, function () { /* 나중에 재시도 */ });
+  }
+
+  function cloudFallback(session, chunk, err) {
+    if (session !== speech.session) return;
+    speech.cloudActive = false;
+    speech.index = (chunk && typeof chunk.startIdx === 'number') ? chunk.startIdx : 0;
+    var msg = t('msg.cloudFailDiag', { code: cloudErrCode(err) });
+    if (el.cloudStatus) {
+      el.cloudStatus.textContent = msg;
+      el.cloudStatus.className = 'voice-status is-warn';
+    }
+    toast(msg, 5200);
+    readNext(session);
+  }
+
+  function readCloud(session) {
+    if (session !== speech.session) return;
+    if (speech.cloudIndex >= speech.cloudChunks.length) { finishReading(session); return; }
+    var chunk = speech.cloudChunks[speech.cloudIndex];
+    var idx = speech.cloudIndex;
+    var preview = chunk.text.length > 90 ? chunk.text.slice(0, 90) + '…' : chunk.text;
+    setNowReading(preview, idx, speech.cloudChunks.length > 1 ? speech.cloudChunks.length : 0);
+    cloudEnsureAudio(idx, chunk.text).then(function (url) {
+      if (session !== speech.session) return;
+      var a = getSharedAudio();
+      try { a.onended = null; } catch (e2) { /* 무시 */ }
+      try { a.onerror = null; } catch (e3) { /* 무시 */ }
+      try { a.pause(); } catch (e4) { /* 무시 */ }
+      speech.audio = a;
+      a.onended = function () {
+        if (speech.audio !== a) return;
+        speech.audio = null;
+        speech.cloudIndex = idx + 1;
+        readNext(session);
+      };
+      a.onerror = function () {
+        if (speech.audio !== a) return;
+        speech.audio = null;
+        cloudFallback(session, chunk, makeErr('cloudplay'));
+      };
+      try { a.src = url; } catch (e5) {
+        speech.audio = null;
+        cloudFallback(session, chunk, makeErr('cloudplay'));
+        return;
+      }
+      if (speech.state !== 'paused') setStatus('playing', 'status.playing');
+      var pr = a.play();
+      if (pr && typeof pr.catch === 'function') {
+        pr.catch(function () {
+          if (speech.audio !== a) return;
+          speech.audio = null;
+          cloudFallback(session, chunk, makeErr('cloudplay'));
+        });
+      }
+      cloudPrefetch(idx + 1);
+    }, function (err) {
+      if (session !== speech.session) return;
+      cloudFallback(session, chunk, err);
     });
   }
 
@@ -4304,19 +4781,44 @@
       el.topicInput.focus();
       return;
     }
+    /* Worker 상태 확인이 아직 안 끝났으면 끝난 뒤 이어서 시작한다 */
+    if (isCloudVoice() && !state.cloudChecked && state.cloudPromise) {
+      toast(t('cloud.badge.checking'));
+      state.cloudPromise.then(function () {
+        if (speech.state === 'idle') startReading();
+      });
+      return;
+    }
     stopReading(true);
     speech.superWarned = false;
     speech.superFailed = false;
     speech.tcActive = false;
     speech.tcChunks = [];
     speech.tcIndex = 0;
+    speech.cloudActive = false;
+    speech.cloudChunks = [];
+    speech.cloudIndex = 0;
     speech.sentences = AB.splitSentences(text, 90);
     if (!speech.sentences.length) {
       toast(t('msg.noText'));
       return;
     }
+    /* 클라우드 AI 성우: Worker /api/tts가 살아 있고 그 언어를 지원하면 키 없이 바로 읽는다 */
+    if (isCloudVoice()) {
+      if (state.cloudOk && state.cloudTts && cloudLangSupported()) {
+        speech.cloudActive = true;
+        speech.cloudChunks = cloudBuildChunks(text);
+        speech.cloudIndex = 0;
+        unlockAudio();
+      } else if (state.cloudOk && state.cloudTts && !cloudLangSupported()) {
+        /* 재배포 전 Worker는 한국어만 지원 → 다국어는 서버 업데이트 안내 후 기기 음성으로 */
+        toast(t('msg.cloudNoLang'));
+      } else {
+        toast(t('msg.cloudOff'));
+      }
+    }
     /* 타입캐스트 AI 성우: 키가 있을 때만 사용, 없으면 기기 기본 음성으로 안내하고 읽는다 */
-    if (isTypecastVoice()) {
+    if (!speech.cloudActive && isTypecastVoice()) {
       if (getTcKey()) {
         speech.tcActive = true;
         speech.tcChunks = tcBuildChunks(text);
@@ -4326,7 +4828,7 @@
         toast(t('msg.tcNoKey'));
       }
     }
-    if (!speech.tcActive && isSuperVoice() && LOCALE[currentLang].stSupported) {
+    if (!speech.tcActive && !speech.cloudActive && isSuperVoice() && LOCALE[currentLang].stSupported) {
       unlockAudio();
       if (!state.superReady) checkServer(true);
     }
@@ -4434,7 +4936,8 @@
     }
     renderVoiceOptions();
     // 아직 목소리를 고른 적이 없으면 서버 연결 시 Supertonic(F1)으로 자동 선택
-    if (ok && state.voiceAuto) {
+    // (클라우드 AI 성우가 살아 있으면 클라우드가 기본이므로 뺏지 않는다)
+    if (ok && state.voiceAuto && !(state.cloudOk && state.cloudTts)) {
       state.voiceAuto = false;
       lsSet(LS.aiVoice, VOICE_SUPER);
       renderVoiceCards();
@@ -4500,28 +5003,23 @@
     setSuperBadge('warn');
 
     // 예전에 저장된 AI 보이스(Kore 등) 값은 남기지 않고 자동으로 고른다.
-    // 사용자가 직접 고른 적이 없으면(voiceManual 아님) 타입캐스트 키가 있을 때 타입캐스트 AI 성우(서현)가 기본,
-    // 키가 없으면 지금처럼 기기 기본 음성(컴퓨터에서는 서버 연결 시 Supertonic)으로 시작한다.
+    // 사용자가 직접 고른 적이 없으면(voiceManual 아님) 2026-12-24부터 클라우드 AI 성우(Chirp 3 HD)가 기본,
+    // Worker 확인 결과 TTS가 꺼져 있으면 기기 기본 음성으로 내려간다.
     var rawVoice = trim(lsGet(LS.aiVoice));
-    var validRaw = (rawVoice === VOICE_SUPER || rawVoice === VOICE_DEVICE || rawVoice === VOICE_TYPECAST);
+    var validRaw = (rawVoice === VOICE_SUPER || rawVoice === VOICE_DEVICE || rawVoice === VOICE_TYPECAST || rawVoice === VOICE_CLOUD);
     var manual = lsGet(LS.voiceManual) === '1';
     if (manual && validRaw) {
       state.voiceAuto = false;
       lsSet(LS.aiVoice, rawVoice);
-    } else if (getTcKey()) {
-      state.voiceAuto = false;
-      lsSet(LS.aiVoice, VOICE_TYPECAST);
-      if (!tcVoiceById(trim(lsGet(LS.tcVoice)))) lsSet(LS.tcVoice, TC_DEFAULT_VOICE);
-    } else if (validRaw && rawVoice !== VOICE_TYPECAST) {
-      state.voiceAuto = false;
-      lsSet(LS.aiVoice, rawVoice);
     } else {
       state.voiceAuto = true;
-      lsSet(LS.aiVoice, VOICE_DEVICE);
+      lsSet(LS.aiVoice, VOICE_CLOUD);
     }
+    if (!cloudVoiceById(trim(lsGet(LS.cloudVoice)))) lsSet(LS.cloudVoice, CLOUD_DEFAULT_VOICE);
     if (!stSpeakerById(trim(lsGet(LS.stSpeaker)))) lsSet(LS.stSpeaker, DEFAULT_ST_SPEAKER);
     if (!tcVoiceById(trim(lsGet(LS.tcVoice)))) lsSet(LS.tcVoice, TC_DEFAULT_VOICE);
     renderVoiceCards();
+    renderCloudVoices();
     renderStSpeakers();
     renderTcVoices();
     syncVoiceUI();
@@ -4698,7 +5196,7 @@
         var btn = e.target && e.target.closest ? e.target.closest('.vtile') : null;
         if (!btn) return;
         var v = btn.getAttribute('data-voice') || '';
-        if (v !== VOICE_SUPER && v !== VOICE_DEVICE && v !== VOICE_TYPECAST) return;
+        if (v !== VOICE_SUPER && v !== VOICE_DEVICE && v !== VOICE_TYPECAST && v !== VOICE_CLOUD) return;
         state.voiceAuto = false;
         lsSet(LS.voiceManual, '1');
         lsSet(LS.aiVoice, v);
@@ -4706,6 +5204,25 @@
         syncVoiceUI();
         // Supertonic을 고르면 바로 서버 연결을 시도한다 (아이폰 첫 로드에는 자동 확인하지 않음)
         if (v === VOICE_SUPER) checkServer(true);
+        if (v === VOICE_CLOUD && !state.cloudChecked) checkWorker();
+        if (speech.state !== 'idle') {
+          stopReading(true);
+          toast(t('msg.voiceChanged'));
+        }
+      });
+    }
+
+    if (el.cloudVoiceGrid) {
+      el.cloudVoiceGrid.addEventListener('click', function (e) {
+        var b = e.target && e.target.closest ? e.target.closest('.tcv-btn') : null;
+        if (!b) return;
+        var id = b.getAttribute('data-cloudvoice') || '';
+        if (!cloudVoiceById(id)) return;
+        lsSet(LS.cloudVoice, id);
+        lsSet(LS.voiceManual, '1');
+        renderCloudVoices();
+        updateCloudUI();
+        updateVoiceStatus();
         if (speech.state !== 'idle') {
           stopReading(true);
           toast(t('msg.voiceChanged'));
@@ -5061,6 +5578,8 @@
     if (el.modKey) el.modKey.textContent = isMac() ? '⌘' : 'Ctrl';
     updateKeyUI();               // 인증 배지 + 목소리 안내 + Supertonic 미지원 안내 (syncVoiceUI → updateTcUI 포함)
     renderVoiceCards();
+    renderCloudVoices();
+    updateCloudUI();
     renderStSpeakers();
     renderTcVoices();
     updateTcUI();
@@ -5111,6 +5630,8 @@
     setStatus('idle', 'status.idle');
     loadVoices();
     markStep(1);
+    // 클라우드 Worker 상태 확인 — 기본 목소리(클라우드 AI 성우)와 AI 문구 중계가 살아 있는지
+    checkWorker();
     // 손가락으로 쓰는 기기(아이폰)에서는 자동으로 커서·키보드를 띄우지 않는다
     if (!isTouch()) el.topicInput.focus();
     // 컴퓨터에서는 열자마자 조용히 서버를 확인해, 연결되면 기본 목소리를 Supertonic(F1)으로 고른다.
