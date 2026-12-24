@@ -10,8 +10,8 @@
 <title>대신말해</title>
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <script type="module" crossorigin src="./assets/index-BvexUPjQ.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DMCLf2bS.css">
+  <script type="module" crossorigin src="./assets/index-CX0XSFLj.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-MUrssY-6.css">
 </head>
 <body>
 <div class="app">
@@ -304,8 +304,21 @@
 <!-- 영상 카드 만들기 (카드 + AI 성우 목소리) 미리보기 -->
 <div id="videoStage" class="video-stage-wrap" hidden role="status" aria-live="polite">
   <div class="video-stage-card">
-    <canvas id="videoCanvas" width="720" height="900" aria-label="영상 카드 미리보기"></canvas>
-    <p class="video-stage-text"><span class="spinner" aria-hidden="true"></span><span id="videoStageText">영상 카드를 만드는 중…</span></p>
+    <canvas id="videoCanvas" width="720" height="1280" aria-label="영상 카드 미리보기"></canvas>
+    <div id="videoProgress" class="video-progress">
+      <div class="video-stage-text">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="videoStageText">영상 카드를 만드는 중…</span>
+        <span id="videoStagePct" class="video-progress-pct" aria-hidden="true"></span>
+      </div>
+      <div id="videoProgressTrack" class="video-progress-track" role="progressbar" aria-label="영상 카드 만드는 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="videoProgressFill" class="video-progress-fill"></div>
+      </div>
+      <div class="video-progress-meta">
+        <span id="videoStageTime"></span>
+        <span id="videoStageRemain"></span>
+      </div>
+    </div>
   </div>
 </div>
 
