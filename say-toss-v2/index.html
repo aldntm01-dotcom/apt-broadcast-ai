@@ -10,8 +10,8 @@
 <title>대신말해</title>
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <script type="module" crossorigin src="./assets/index-moyPZ7-m.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-mE7Zx8ix.css">
+  <script type="module" crossorigin src="./assets/index--nSw1rhy.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-pwH8R6uO.css">
 </head>
 <body>
 <div class="app">
@@ -196,11 +196,19 @@
         <svg class="ico-stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.6"/></svg>
         <span id="speakBtnText">말하기</span>
       </button>
-      <!-- 움직이는 고양이 짤 카드 — 문장을 바로 얹어 실시간 미리보기 -->
+      <!-- 움직이는 캐릭터 짤 카드 — 문장을 바로 얹어 실시간 미리보기 -->
       <div class="cat-prev-wrap">
+        <!-- 캐릭터 선택 칩 바: 기본(고양이) + 새 캐릭터 4종 -->
+        <div class="char-box" id="bgBox">
+          <div class="char-head">
+            <span class="char-label">🎭 캐릭터 선택</span>
+            <span id="bgStatus" class="char-status">기본(고양이) · 코믹 고양이</span>
+          </div>
+          <div id="bgChips" class="char-chips" role="group" aria-label="카드 캐릭터 선택"></div>
+        </div>
         <div class="block-head">
-          <span class="block-emoji" aria-hidden="true">🐱</span>
-          <span class="block-title">고양이 짤 카드 미리보기</span>
+          <span class="block-emoji" id="catPrevEmoji" aria-hidden="true">🐱</span>
+          <span class="block-title" id="catPrevTitle">고양이 짤 카드 미리보기</span>
         </div>
         <div class="cat-prev" id="catPrevBox" data-tone="comic" aria-label="움직이는 고양이 카드 미리보기">
           <img id="catPrevImg" class="cat-prev-media" alt="" draggable="false">
@@ -216,7 +224,7 @@
             <div class="cat-prev-text" id="catPrevText"></div>
           </div>
         </div>
-        <p class="cat-prev-note">고양이가 살아 움직여요 · 아래에서 카드·영상으로 보내요</p>
+        <p class="cat-prev-note" id="catPrevNote">고양이가 살아 움직여요 · 아래에서 카드·영상으로 보내요</p>
       </div>
 
       <div class="sub-actions">
@@ -228,13 +236,6 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="12" rx="2.4"/><path d="M15.5 8.5V6.4A2.4 2.4 0 0 0 13.1 4H6.4A2.4 2.4 0 0 0 4 6.4v7.1a2.4 2.4 0 0 0 2.4 2.4h2.1"/></svg>
           <span id="copyBtnText">복사</span>
         </button>
-      </div>
-      <div class="bg-box" id="bgBox">
-        <div class="bg-head">
-          <span class="bg-label">🐱 고양이 짤 배경</span>
-          <span id="bgStatus" class="bg-status">자동 · 코믹 고양이 짤</span>
-        </div>
-        <div id="bgChips" class="bg-chips" role="group" aria-label="카드 배경 선택"></div>
       </div>
       <div class="sub-actions sub-actions--share" role="group" aria-label="카톡·메신저로 보내기">
         <button id="shareVoiceBtn" class="btn-tonal btn-share" type="button">
