@@ -37,7 +37,7 @@ const CLOUD_MIME_ALIASES = { 'image/jpg': 'image/jpeg', 'audio/x-wav': 'audio/wa
 const CLOUD_MIME_ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'audio/wav', 'audio/mpeg', 'audio/mp4', 'audio/webm', 'audio/ogg', 'video/mp4', 'video/webm'];
 const CLOUD_SOUND_GROUP_MAP = { '입 다문 소리': 'closed', '입 연 소리': 'open', '열었다 닫는 소리': 'vowel', '소리 단서 없음': 'unknown' };
 
-const PROFILE_COLORS = { sage: '#E6F0EA', amber: '#FFEEDB', rose: '#FBE7EA', sky: '#E5F0F7', plum: '#F0E8F7' };
+const PROFILE_COLORS = { sage: '#E9FBDC', amber: '#FFF4C4', rose: '#FBE7EA', sky: '#DDF4FF', plum: '#F0E8F7' };
 
 /* ------------------------------ 상태 ------------------------------ */
 let state = {
@@ -537,7 +537,7 @@ function qaBaseAnalysis(question, date) {
     return { it, s: prior + bonus };
   }).sort((a, b) => b.s - a.s);
   const total = scored.reduce((a, x) => a + x.s, 0) || 1;
-  const pub = (x) => ({ id: x.it.id, emoji: x.it.emoji, label: x.it.label, short: x.it.short, desc: x.it.desc, prob: clamp(Math.round((x.s / total) * 100), 6, 92) });
+  const pub = (x) => ({ id: x.it.id, emoji: x.it.emoji, label: x.it.label, short: x.it.short, desc: x.it.desc, summary: x.it.desc, prob: clamp(Math.round((x.s / total) * 100), 6, 92) });
   base.top1 = pub(scored[0]);
   base.top2 = pub(scored[1]);
   if (base.top2.prob >= base.top1.prob) base.top2.prob = Math.max(5, base.top1.prob - 8);
@@ -590,6 +590,60 @@ function qaCloudErrorMessage(err) {
   return '클라우드 서버에 연결하지 못했어요.';
 }
 
+/* 순간 장애(네트워크·5xx·타임아웃·429)면 600ms 뒤 딱 한 번만 자동 재시도 */
+const CLOUD_RETRY_DELAY_MS = 600;
+const CLOUD_NON_TRANSIENT_CODES = ['NOT_CONFIGURED', 'NOT_FOUND', 'UPSTREAM_AUTH', 'UPSTREAM_MODEL', 'BLOCKED', 'UPSTREAM_BAD_REQUEST'];
+function isTransientCloudError(err) {
+  if (!err) return false;
+  const code = String(err.code || '');
+  if (CLOUD_NON_TRANSIENT_CODES.includes(code)) return false;
+  if (err.name === 'AbortError' || code === 'ABORT_ERR' || code === 'NETWORK_ERROR') return true;
+  const status = Number(err.status) || 0;
+  if (status >= 500 || status === 429 || status === 408) return true;
+  if (status >= 400 && status < 500) return false;
+  if (/^HTTP_5/.test(code) || /^HTTP_42/.test(code)) return true;
+  if (/^HTTP_4/.test(code)) return false;
+  return true;
+}
+
+async function postCatAnalyze(body) {
+  const attempt = async () => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, CLOUD_ANALYZE_TIMEOUT_MS);
+    try {
+      let resp;
+      try {
+        resp = await fetch(`${CLOUD_WORKER_URL}/api/cat-analyze`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: ctrl.signal,
+        });
+      } catch (e) {
+        if (e && (e.name === 'AbortError' || e.code === 'ABORT_ERR')) {
+          const a = new Error('응답이 늦어 연결을 멈췄어요.'); a.code = 'ABORT_ERR'; a.transient = true; throw a;
+        }
+        const n = new Error('클라우드 서버에 연결하지 못했어요.'); n.code = 'NETWORK_ERROR'; n.transient = true; throw n;
+      }
+      let j = null;
+      try { j = await resp.json(); } catch (_) { j = null; }
+      if (!resp.ok || !j || j.ok !== true || !j.result) {
+        const code = (j && j.error && j.error.code) || ('HTTP_' + resp.status);
+        const message = (j && j.error && j.error.message) || '클라우드 AI 서버가 응답하지 않았어요.';
+        const e = new Error(message); e.code = code; e.status = resp.status; e.transient = isTransientCloudError(e); throw e;
+      }
+      return j;
+    } finally { clearTimeout(timer); }
+  };
+  try {
+    return await attempt();
+  } catch (err) {
+    if (!err || !err.transient) throw err;
+    await new Promise(r => setTimeout(r, CLOUD_RETRY_DELAY_MS));
+    return await attempt();
+  }
+}
+
 async function runQaCloudAnalyze(res, questionArg) {
   if (!res || res.cloudLoading) return;
   const question = questionArg || (res.qa && res.qa.question) || '';
@@ -599,25 +653,7 @@ async function runQaCloudAnalyze(res, questionArg) {
   setQaLoading(true);
   try {
     const body = { context: buildQaCloudContext(res, question), mode: 'instant' };
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, CLOUD_ANALYZE_TIMEOUT_MS);
-    let payload = null;
-    try {
-      const resp = await fetch(`${CLOUD_WORKER_URL}/api/cat-analyze`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: ctrl.signal,
-      });
-      let j = null;
-      try { j = await resp.json(); } catch (_) { j = null; }
-      if (!resp.ok || !j || j.ok !== true || !j.result) {
-        const code = (j && j.error && j.error.code) || ('HTTP_' + resp.status);
-        const message = (j && j.error && j.error.message) || '클라우드 AI 서버가 응답하지 않았어요.';
-        const e = new Error(message); e.code = code; throw e;
-      }
-      payload = j;
-    } finally { clearTimeout(timer); }
+    const payload = await postCatAnalyze(body);
     cloud.catAnalyze = true; cloud.status = 'ready'; cloud.error = null;
     updateCloudUI();
     const built = buildCloudAiResult(res, payload);
@@ -840,14 +876,31 @@ function actionCardHtml(intent) {
 
 function intentCardHtml(intent, rank) {
   const isTop = rank === 1;
+  const summary = String((isTop && (intent.summary || intent.desc)) || '').trim();
+  const headline = String(intent.aiTitle || intent.label || '').trim();
+  const subLabel = (intent.aiTitle && intent.label && intent.aiTitle !== intent.label) ? String(intent.label) : '';
+  if (isTop) {
+    return `
+    <div class="intent-card top1" id="top1Card">
+      ${summary ? `<p class="result-lead" id="top1Summary">${esc(summary)}</p><div class="lead-sep" aria-hidden="true"></div>` : ''}
+      <div class="intent-main top1-main">
+        <span class="intent-emoji">${intent.emoji || '❔'}</span>
+        <div class="intent-text">
+          <b id="top1Title">${esc(headline)}</b>
+          ${subLabel ? `<span class="intent-sublabel">${esc(subLabel)}</span>` : ''}
+        </div>
+        <div class="intent-prob"><b>${intent.prob}%</b><span>가능성</span></div>
+      </div>
+      <div class="prob-bar"><i style="width:${clamp(intent.prob, 0, 100)}%"></i></div>
+    </div>`;
+  }
   return `
-    <div class="intent-card ${isTop ? 'top1' : 'top2'}">
-      <div class="intent-rank">${isTop ? '가장 가능성 높아요' : '다음으로 가능성 있어요'}</div>
+    <div class="intent-card top2">
+      <div class="intent-rank">다음으로 가능성 있어요</div>
       <div class="intent-main">
         <span class="intent-emoji">${intent.emoji || '❔'}</span>
         <div class="intent-text">
-          <b>${esc(intent.label)}</b>
-          ${isTop ? `<p>${esc(intent.desc || '')}</p>` : ''}
+          <b>${esc(headline)}</b>
         </div>
         <div class="intent-prob"><b>${intent.prob}%</b><span>가능성</span></div>
       </div>
@@ -969,7 +1022,7 @@ function renderResult(res) {
       </div>
     </details>`;
 
-  // 화면 순서: (1) 질문 결과(Top1 → Top2) → (2) 이렇게 해 주세요 → (3) 근거 보기(접힘) → (4) 맞아요/다른 뜻 → 사전 저장·보기 버튼
+  // 화면 순서(v5): (1) 요약이 맨 위 — top1.summary → 제목·확률 → 💡 이렇게 해 주세요 → 다음 가능성(Top2) → (2) 근거 보기(접힘) → (3) 맞아요/다른 뜻 → 저장·보기 버튼
   body.innerHTML = `
     <div class="result-top">
       <span class="source-badge compact ${badgeClass}">${badgeLabel}</span>
@@ -980,10 +1033,10 @@ function renderResult(res) {
     ${topSoundHtml}
     <div class="result-answer" id="resultAnswer">
       ${intentCardHtml(shown.top1, 1)}
+      ${actionCardHtml(shown.top1)}
+      ${cautions}
       ${shown.top2 ? intentCardHtml(shown.top2, 2) : ''}
     </div>
-    ${actionCardHtml(shown.top1)}
-    ${cautions}
     ${cloudErrorHtml}
     ${aiErrorHtml}
     ${detailBoxHtml}
@@ -1447,7 +1500,8 @@ function buildCloudAiResult(res, payload) {
     if (key && INTENTS[key]) {
       const it = INTENTS[key];
       const conf = clamp(Math.round(Number(t.prob) || fallback.prob), 5, 95);
-      return { ...it, prob: conf, desc: t.summary ? String(t.summary) : it.desc, aiTitle: t.title || '' };
+      const summary = t.summary ? String(t.summary) : it.desc;
+      return { ...it, prob: conf, desc: summary, summary, aiTitle: t.title ? String(t.title) : '' };
     }
     return fallback;
   };
@@ -1497,25 +1551,7 @@ async function runCloudAnalyze(res) {
     if (media && media.skipped === 'unsupported') note = '이 미디어 형식은 AI가 직접 읽지 못해 상황 단서만으로 분석했어요.';
     const body = { context: buildCloudContext(res), mode: res.mode === 'watch' ? 'watch' : 'instant' };
     if (media && media.base64) { body.mediaBase64 = media.base64; body.mimeType = media.mimeType; }
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, CLOUD_ANALYZE_TIMEOUT_MS);
-    let payload = null;
-    try {
-      const resp = await fetch(`${CLOUD_WORKER_URL}/api/cat-analyze`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: ctrl.signal,
-      });
-      let j = null;
-      try { j = await resp.json(); } catch (_) { j = null; }
-      if (!resp.ok || !j || j.ok !== true || !j.result) {
-        const code = (j && j.error && j.error.code) || ('HTTP_' + resp.status);
-        const message = (j && j.error && j.error.message) || '클라우드 AI 서버가 응답하지 않았어요.';
-        const e = new Error(message); e.code = code; throw e;
-      }
-      payload = j;
-    } finally { clearTimeout(timer); }
+    const payload = await postCatAnalyze(body);
     const built = buildCloudAiResult(res, payload);
     res.cloud = built;
     res.ai = built;
@@ -1627,7 +1663,7 @@ function drawWatchPlaceholder(emoji, sub = '🐾') {
     c.width = 320; c.height = 240;
     const ctx = c.getContext('2d');
     const g = ctx.createLinearGradient(0, 0, 320, 240);
-    g.addColorStop(0, '#3E6B5C'); g.addColorStop(1, '#F2A65A');
+    g.addColorStop(0, '#58CC02'); g.addColorStop(1, '#FFC800');
     ctx.fillStyle = g; ctx.fillRect(0, 0, 320, 240);
     ctx.font = '110px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(emoji || sub, 160, 112);

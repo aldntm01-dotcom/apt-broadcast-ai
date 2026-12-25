@@ -567,7 +567,7 @@ export function inferIntent({ zone = 'other', postures = [], date = new Date(), 
 
 function publicIntent(i) {
   return {
-    id: i.id, emoji: i.emoji, label: i.label, short: i.short, desc: i.desc,
+    id: i.id, emoji: i.emoji, label: i.label, short: i.short, desc: i.desc, summary: i.desc,
     prob: Math.round(i.prob * 100),
   };
 }
