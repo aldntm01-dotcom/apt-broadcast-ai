@@ -237,7 +237,7 @@ function renderDict() {
     .filter(([, e]) => e && e.count > 0)
     .sort((a, b) => (b[1].lastSeen || 0) - (a[1].lastSeen || 0));
   if (!entries.length) {
-    box.innerHTML = `<div class="empty-box"><b>아직 쌓인 패턴이 없어요</b>즉시 분석이나 장시간 관찰에서 결과를 보고 ‘맞아요’·‘사실 이 뜻’을 눌러 주면, 이 고양이만의 말 사전이 만들어져요.</div>`;
+    box.innerHTML = `<div class="empty-box"><b>아직 쌓인 패턴이 없어요</b>결과에서 ‘맞아요’·‘다른 뜻’을 누르면 여기에 쌓여요.</div>`;
     return;
   }
   box.innerHTML = entries.map(([key, e]) => {
@@ -266,7 +266,7 @@ function renderDict() {
 function renderHistory() {
   const box = $('#historyList');
   if (!state.history.length) {
-    box.innerHTML = `<div class="empty-box"><b>아직 관찰 기록이 없어요</b>결과 화면에서 ‘맞아요’를 누르거나 ‘사전에 저장’을 하면 여기에 기록이 남아요.</div>`;
+    box.innerHTML = `<div class="empty-box"><b>아직 관찰 기록이 없어요</b>‘맞아요’를 누르거나 ‘사전에 저장’을 하면 여기에 남아요.</div>`;
     return;
   }
   box.innerHTML = state.history.map(it => {
@@ -350,7 +350,25 @@ function renderChips() {
   sBox.innerHTML = SAMPLE_CASES.slice(0, 4).map(c =>
     `<button type="button" class="chip sample ${sel.sampleId === c.id ? 'selected' : ''}" data-sample="${c.id}">${c.emoji} ${esc(c.name)}</button>`
   ).join('');
+  renderContextSummary();
   updateAnalyzeHint();
+}
+
+/* 접힌 ‘+ 장소·자세 추가’ 서랍의 선택 요약 배지 */
+function renderContextSummary() {
+  const el = $('#contextSummary');
+  if (!el) return;
+  const parts = [];
+  if (sel.zone) {
+    const z = zoneById(sel.zone);
+    parts.push(`<span class="ctx-tag">${z.emoji} ${esc(z.label)}</span>`);
+  }
+  const ps = [...sel.postures];
+  if (ps.length) {
+    const names = ps.slice(0, 2).map(postureLabel).join('·');
+    parts.push(`<span class="ctx-tag">🐈 ${esc(names)}${ps.length > 2 ? ` +${ps.length - 2}` : ''}</span>`);
+  }
+  el.innerHTML = parts.length ? parts.join('') : '<span class="ctx-none">선택 없음</span>';
 }
 
 function updateAnalyzeHint() {
@@ -625,16 +643,16 @@ function renderResult(res) {
     const pattern = patternLine(base.zone, meta.subtype, base.postures || []);
     feedbackHtml = `
       <div class="feedback-done" id="feedbackDone">
-        ${fb.type === 'agree' ? '📖 우리 고양이 사전에 기록했어요' : '✏️ 사실 이 뜻으로 사전을 고쳤어요'} — ${fbIntent.emoji} ${esc(fbIntent.short)}
+        ${fb.type === 'agree' ? '📖 우리 고양이 사전에 기록했어요' : '✏️ 다른 뜻으로 사전을 고쳤어요'} — ${fbIntent.emoji} ${esc(fbIntent.short)}
         <small>${esc(pattern)} · 사전 신뢰도 ${fb.confidence ?? '-'}%</small>
       </div>`;
   } else {
     feedbackHtml = `
       <div class="feedback-box" id="feedbackBox">
-        <div class="feedback-q">${res.historyId ? '이 해석이 맞나요?' : '이 해석이 맞나요? 답해 주면 우리 고양이 사전에 바로 쌓여요'}</div>
+        <div class="feedback-q">${res.historyId ? '이 해석이 맞나요?' : '이 해석이 맞나요? 답하면 사전에 쌓여요'}</div>
         <div class="feedback-btns">
           <button type="button" class="primary-btn" id="btnAgree" data-act="agree">👍 맞아요</button>
-          <button type="button" class="ghost-btn" id="btnCorrect" data-act="correct">✏️ 사실 이 뜻</button>
+          <button type="button" class="ghost-btn" id="btnCorrect" data-act="correct">✏️ 다른 뜻</button>
         </div>
       </div>`;
   }
@@ -661,6 +679,14 @@ function renderResult(res) {
     ? `<div class="cloud-fallback" id="cloudFallback"><b>☁️ 클라우드 AI는 지금 연결이 어려워요</b>${esc(res.cloudError)}</div>` : '';
   const visualCuesHtml = (isAi && Array.isArray(shown.visualCues) && shown.visualCues.length)
     ? `<div class="result-section-title">📷 화면에서 본 단서</div><div class="visual-cues">${shown.visualCues.map(c => `<span class="cue-chip">${esc(c)}</span>`).join('')}</div>` : '';
+  const reasons = shown.reasoning || [];
+  const detailBoxHtml = `
+    <details class="detail-box" id="detailBox"${res.detailOpen ? ' open' : ''}>
+      <summary class="detail-summary"><span>상세 근거 보기</span><span class="detail-count">근거 ${reasons.length}개</span></summary>
+      <div class="detail-body">
+        ${reasoningHtml(reasons)}
+      </div>
+    </details>`;
 
   body.innerHTML = `
     <div class="result-top">
@@ -678,13 +704,12 @@ function renderResult(res) {
     ${intentCardHtml(shown.top1, 1)}
     ${shown.top2 ? intentCardHtml(shown.top2, 2) : ''}
     ${visualCuesHtml}
-    <div class="result-section-title">왜 이렇게 봤나요?</div>
-    ${reasoningHtml(shown.reasoning)}
-    ${cautions}
-    ${aiErrorHtml}
-    ${cloudErrorHtml}
-    <p class="disclaimer">${isAi ? (isCloudAi ? '☁️ 클라우드 Gemini AI가 올린 미디어와 단서를 함께 읽어 추정한 결과예요. ' : 'Gemini AI가 올린 미디어와 단서를 함께 읽어 추정한 결과예요. ') : ''}이 해석은 확률 기반 참고이며 수의학적 진단이 아니에요. 건강이 걱정되면 수의사와 상담하세요.</p>
     ${feedbackHtml}
+    ${cloudErrorHtml}
+    ${aiErrorHtml}
+    ${cautions}
+    ${detailBoxHtml}
+    <p class="disclaimer">${isAi ? (isCloudAi ? '☁️ 클라우드 Gemini AI가 올린 미디어와 단서를 함께 읽어 추정한 결과예요. ' : 'Gemini AI가 올린 미디어와 단서를 함께 읽어 추정한 결과예요. ') : ''}이 해석은 확률 기반 참고이며 수의학적 진단이 아니에요. 건강이 걱정되면 수의사와 상담하세요.</p>
     ${actions.length ? `<div class="result-actions">${actions.join('')}</div>` : ''}
   `;
 }
@@ -826,6 +851,10 @@ function bindResultSheet() {
     }
     else if (act === 'base') { currentResult.ai = null; currentResult.aiError = null; renderResult(currentResult); }
   });
+  // 상세 근거 펼침 상태 유지 (재렌더링돼도 접히지 않게)
+  $('#resultBody').addEventListener('toggle', (e) => {
+    if (e.target && e.target.id === 'detailBox' && currentResult) currentResult.detailOpen = e.target.open;
+  }, true);
   $('#intentClose').addEventListener('click', () => closeSheet('intentSheet'));
   $('#intentList').addEventListener('click', (e) => {
     const opt = e.target.closest('[data-intent]');
@@ -1272,7 +1301,7 @@ function renderWatchTimeline() {
   if (!box) return;
   $('#watchCount').textContent = String(watchEvents.length);
   if (!watchEvents.length) {
-    box.innerHTML = `<div class="timeline-empty"><b>아직 감지된 순간이 없어요</b>관찰을 시작하거나 ‘✨ 데모 이벤트 추가’를 눌러<br>타임라인에 소리·움직임 순간을 쌓아 보세요.</div>`;
+    box.innerHTML = `<div class="timeline-empty"><b>아직 감지된 순간이 없어요</b>관찰을 시작하거나 ‘✨ 데모 이벤트’를 눌러 보세요.</div>`;
     return;
   }
   box.innerHTML = watchEvents.map(ev => {
@@ -1398,7 +1427,7 @@ async function startWatch() {
   const btn = $('#btnWatchToggle');
   if (watch.running) { stopWatch(); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    setWatchHint('이 브라우저에서는 카메라·마이크를 쓸 수 없어요. ‘✨ 데모 이벤트 추가’로 흐름을 체험해 보세요.');
+    setWatchHint('이 브라우저에서는 카메라·마이크를 쓸 수 없어요. ‘✨ 데모 이벤트’로 체험해 보세요.');
     return;
   }
   btn.disabled = true; btn.textContent = '준비 중…';
@@ -1414,7 +1443,7 @@ async function startWatch() {
       audioOnly = true;
     } catch (e2) {
       btn.disabled = false; btn.textContent = '📷 관찰 시작';
-      setWatchHint('카메라·마이크 권한이 없어 실제 관찰을 시작할 수 없어요. 권한을 허용하거나 ‘✨ 데모 이벤트 추가’로 체험해 보세요.');
+      setWatchHint('카메라·마이크 권한이 없어서 관찰을 시작할 수 없어요. ‘✨ 데모 이벤트’로 체험해 보세요.');
       toast('카메라·마이크 권한이 필요해요');
       return;
     }
@@ -1428,7 +1457,7 @@ async function startWatch() {
     if (hasVideo) { video.play().catch(() => {}); $('#videoWrap').classList.add('has-video'); }
     else {
       $('#videoWrap').classList.remove('has-video');
-      $('#videoPlaceholder').innerHTML = `<div class="placeholder-icon">🎤</div><b>마이크로 소리만 관찰 중</b><span>카메라 없이 소리·맥동만 감지해요</span>`;
+      $('#videoPlaceholder').innerHTML = `<div class="placeholder-icon">🎤</div><b>마이크로 소리만 관찰 중</b><span>카메라 없이 소리만 감지해요</span>`;
     }
     $('#liveBadge').hidden = false;
     $('#videoPlaceholder').style.opacity = hasVideo ? '0' : '1';
@@ -1477,12 +1506,12 @@ async function startWatch() {
     watch.running = true;
     watch.timer = setInterval(tickWatch, 120);
     btn.disabled = false; btn.textContent = '⏹ 관찰 멈추기';
-    setWatchHint(`관찰 중 · 민감도 ‘${WATCH_SENS[watchSens].label}’ · 소리나 움직임이 커진 순간을 10초에 한 번 기록해요. 화면을 켜 둔 채 두세요.`);
+    setWatchHint(`관찰 중 · 민감도 ‘${WATCH_SENS[watchSens].label}’ · 10초에 한 번 기록해요.`);
     toast('📷 관찰을 시작했어요. 고양이 자리를 비춰 주세요');
   } catch (err) {
     btn.disabled = false; btn.textContent = '📷 관찰 시작';
     stopWatch(true);
-    setWatchHint('관찰을 시작하지 못했어요. ‘✨ 데모 이벤트 추가’로 체험해 보세요.');
+    setWatchHint('관찰을 시작하지 못했어요. ‘✨ 데모 이벤트’로 체험해 보세요.');
   }
 }
 
@@ -1522,13 +1551,13 @@ function stopWatch(silent = false) {
   if (!$('#videoPlaceholder').dataset.orig) {
     $('#videoPlaceholder').dataset.orig = $('#videoPlaceholder').innerHTML;
   }
-  $('#videoPlaceholder').innerHTML = `<div class="placeholder-icon">📷</div><b>휴대폰을 거치대에 세우고<br>고양이 자리를 비춰 주세요</b><span>소리나 움직임이 감지되면 자동으로 기록해요</span>`;
+  $('#videoPlaceholder').innerHTML = `<div class="placeholder-icon">📷</div><b>고양이 자리를 비춰 주세요</b><span>소리·움직임이 큰 순간만 기록해요</span>`;
   $('#videoPlaceholder').style.opacity = '1';
   $('#micBar').style.width = '0%'; $('#motionBar').style.width = '0%';
   $('#micVal').textContent = '-'; $('#motionVal').textContent = '-';
   const btn = $('#btnWatchToggle');
   if (btn) { btn.disabled = false; btn.textContent = '📷 관찰 시작'; }
-  if (!silent) { setWatchHint('관찰을 멈췄어요. 다시 시작하거나 ‘✨ 데모 이벤트 추가’로 체험해 볼 수 있어요.'); toast('관찰을 멈췄어요'); }
+  if (!silent) { setWatchHint('관찰을 멈췄어요.'); toast('관찰을 멈췄어요'); }
 }
 
 function pushRolling(buf) {
@@ -1770,7 +1799,7 @@ function bindEvents() {
     if (!b) return;
     watchSens = b.dataset.sens;
     $$('#sensSeg button').forEach(x => x.classList.toggle('active', x === b));
-    if (watch.running) setWatchHint(`관찰 중 · 민감도 ‘${WATCH_SENS[watchSens].label}’ · 소리나 움직임이 커진 순간을 10초에 한 번 기록해요. 화면을 켜 둔 채 두세요.`);
+    if (watch.running) setWatchHint(`관찰 중 · 민감도 ‘${WATCH_SENS[watchSens].label}’ · 10초에 한 번 기록해요.`);
   });
   $('#watchZoneChips').addEventListener('click', (e) => {
     const b = e.target.closest('[data-watch-zone]');

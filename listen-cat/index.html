@@ -51,19 +51,19 @@
   <main class="main" id="main">
     <!-- ============ TAB 1: 즉시 분석 ============ -->
     <section class="tab-panel active" id="tab-analyze" data-tab="analyze" role="tabpanel" aria-label="즉시 분석">
-      <div class="hero-card">
+      <div class="hero-card compact">
         <div class="hero-eyebrow">🐾 고양이 전용 말 해석</div>
-        <h2 class="hero-title">지금 우리 고양이,<br>무슨 말을 하는 걸까요?</h2>
-        <p class="hero-sub">짧은 영상·사진·소리를 올리면 소리 특징과 몸짓, 상황을 함께 읽어 드려요. 우리 고양이만의 말투는 사전에 쌓일수록 더 똑똑해져요.</p>
+        <h2 class="hero-title">우리 고양이, 무슨 말을 할까요?</h2>
+        <p class="hero-sub">짧은 영상·사진·소리로 소리와 몸짓을 함께 읽어요.</p>
         <div class="capture-grid">
           <button class="capture-btn" id="btnRecordVideo" type="button">
-            <span class="cap-emoji">🎥</span><span class="cap-label">영상 촬영</span><span class="cap-sub">카메라+마이크</span>
+            <span class="cap-emoji">🎥</span><span class="cap-label">영상 촬영</span>
           </button>
           <button class="capture-btn" id="btnRecordAudio" type="button">
-            <span class="cap-emoji">🎤</span><span class="cap-label">소리 녹음</span><span class="cap-sub">3~5초면 충분</span>
+            <span class="cap-emoji">🎤</span><span class="cap-label">소리 녹음</span>
           </button>
           <button class="capture-btn" id="btnPickFile" type="button">
-            <span class="cap-emoji">📁</span><span class="cap-label">파일 올리기</span><span class="cap-sub">사진·영상·소리</span>
+            <span class="cap-emoji">📁</span><span class="cap-label">파일 올리기</span>
           </button>
         </div>
       </div>
@@ -89,24 +89,24 @@
         </div>
       </div>
 
-      <div class="card context-card">
-        <div class="sample-row">
-          <div class="row-head">
-            <b>샘플로 먼저 체험해 보기</b>
-            <span class="muted tiny">가상 소리 특징으로 흐름을 체험해요</span>
-          </div>
-          <div class="chips sample-chips" id="sampleChips"></div>
-        </div>
-        <div class="divider"></div>
-        <div class="card-head">
-          <h2>어디서, 어떤 모습이었나요?</h2>
-        </div>
-        <p class="muted small">장소와 자세를 고르면 해석이 더 정확해져요. 건너뛰어도 괜찮아요.</p>
-        <div class="sub-label">📍 장소</div>
-        <div class="chips" id="zoneChips"></div>
-        <div class="sub-label">🐈 자세·행동 <span class="muted tiny">여러 개 선택 가능</span></div>
-        <div class="chips" id="postureChips"></div>
+      <div class="sample-strip">
+        <span class="sample-label">샘플 체험</span>
+        <div class="chips scroll-x sample-chips" id="sampleChips"></div>
       </div>
+
+      <details class="card context-drawer" id="contextDrawer">
+        <summary class="context-summary">
+          <span class="ctx-title">+ 장소·자세 추가 <small>(선택)</small></span>
+          <span class="ctx-picked" id="contextSummary"><span class="ctx-none">선택 없음</span></span>
+          <span class="ctx-chev" aria-hidden="true">▾</span>
+        </summary>
+        <div class="ctx-body">
+          <div class="sub-label">📍 장소</div>
+          <div class="chips" id="zoneChips"></div>
+          <div class="sub-label">🐈 자세·행동 <span class="muted tiny">여러 개 선택</span></div>
+          <div class="chips" id="postureChips"></div>
+        </div>
+      </details>
 
       <button class="primary-btn big" id="btnAnalyze" type="button">🔎 소리·몸짓 분석하기</button>
       <div class="hint center" id="analyzeHint">영상·사진·소리를 올리거나 샘플을 골라 주세요.</div>
@@ -120,8 +120,8 @@
           <video id="watchVideo" muted playsinline autoplay></video>
           <div class="video-placeholder" id="videoPlaceholder">
             <div class="placeholder-icon">📷</div>
-            <b>휴대폰을 거치대에 세우고<br>고양이 자리를 비춰 주세요</b>
-            <span>소리나 움직임이 감지되면 자동으로 기록해요</span>
+            <b>고양이 자리를 비춰 주세요</b>
+            <span>소리·움직임이 큰 순간만 기록해요</span>
           </div>
           <div class="live-badge" id="liveBadge" hidden><span class="live-dot"></span>관찰 중</div>
           <div class="zone-pill" id="zonePill">📍 자동</div>
@@ -148,17 +148,17 @@
               <button type="button" data-sens="high">높음</button>
             </div>
           </div>
-          <div class="control-block">
-            <span class="sub-label">관찰 구역</span>
-            <div class="chips small" id="watchZoneChips"></div>
-          </div>
+        </div>
+        <div class="control-block zone-block">
+          <span class="sub-label">관찰 구역</span>
+          <div class="chips small scroll-x" id="watchZoneChips"></div>
         </div>
 
         <div class="watch-actions">
           <button class="primary-btn" id="btnWatchToggle" type="button">📷 관찰 시작</button>
-          <button class="ghost-btn" id="btnDemoEvent" type="button">✨ 데모 이벤트 추가</button>
+          <button class="ghost-btn" id="btnDemoEvent" type="button">✨ 데모 이벤트</button>
         </div>
-        <p class="hint" id="watchHint">관찰을 시작하면 10초에 한 번, 소리·움직임이 큰 순간만 골라 기록해요. 카메라가 없어도 아래 ‘데모 이벤트 추가’로 체험해 볼 수 있어요.</p>
+        <p class="hint" id="watchHint">큰 소리·움직임이 있을 때만 10초에 한 번 기록해요.</p>
       </div>
 
       <div class="card">
@@ -191,38 +191,41 @@
       <div class="card">
         <div class="card-head">
           <h2>우리 고양이 사전</h2>
-          <span class="muted tiny">장소 · 소리 · 자세별 학습</span>
+          <span class="muted tiny">장소·소리·자세별 학습</span>
         </div>
-        <p class="muted small">분석 결과에 <b>맞아요</b>나 <b>사실 이 뜻</b>으로 답할수록 이 고양이만의 패턴이 쌓여요.</p>
         <div id="dictList" class="dict-list"></div>
       </div>
 
       <div class="card">
         <div class="card-head">
           <h2>관찰 기록</h2>
-          <div class="head-actions">
-            <button class="ghost-btn tiny" id="btnExport" type="button">JSON 내보내기</button>
-            <button class="ghost-btn tiny danger" id="btnClearAll" type="button">전체 초기화</button>
-          </div>
         </div>
         <div id="historyList" class="history-list"></div>
       </div>
 
-      <div class="card ai-card">
-        <div class="card-head">
-          <h2>내 Gemini 키 직접 쓰기 <span class="optional-tag">선택 사항</span></h2>
+      <details class="card data-drawer" id="dataDrawer">
+        <summary class="context-summary">
+          <span class="ctx-title">⚙️ 설정·데이터</span>
+          <span class="ctx-picked"><span class="ctx-none">내 Gemini 키 · 내보내기 · 초기화</span></span>
+          <span class="ctx-chev" aria-hidden="true">▾</span>
+        </summary>
+        <div class="data-body">
+          <div class="data-row">
+            <button class="ghost-btn tiny" id="btnExport" type="button">JSON 내보내기</button>
+            <button class="ghost-btn tiny danger" id="btnClearAll" type="button">전체 초기화</button>
+          </div>
+          <div class="sub-label">내 Gemini 키 직접 쓰기 <span class="optional-tag">선택</span></div>
+          <p class="hint" id="cloudKeyHint">클라우드 서버 상태를 확인하는 중이에요.</p>
+          <div class="ai-key-row">
+            <input id="geminiKeyInput" type="password" placeholder="여기에 Gemini API 키" autocomplete="off" spellcheck="false" aria-label="Gemini API 키">
+            <button class="ghost-btn small" id="btnSaveGemini" type="button">저장</button>
+          </div>
+          <div class="ai-key-status">
+            <span class="hint" id="geminiStatus">미설정 — 기본 행동학 + 내 고양이 사전으로 분석해요.</span>
+            <button class="ghost-btn tiny danger" id="btnRemoveGemini" type="button" hidden>키 삭제</button>
+          </div>
         </div>
-        <p class="muted small">보통은 <b>☁️ 클라우드 AI</b>가 결과 화면에서 자동으로 정밀 분석해 드려요. 이 카드는 내 Gemini API 키를 직접 넣어 쓰고 싶을 때만 쓰는 <b>선택</b> 설정이에요. 키는 <b>이 브라우저에만</b> 저장되고, ‘내 Gemini 키로 분석’을 누를 때만 Google로 전송돼요.</p>
-        <p class="hint" id="cloudKeyHint">클라우드 서버 상태를 확인하는 중이에요.</p>
-        <div class="ai-key-row">
-          <input id="geminiKeyInput" type="password" placeholder="여기에 Gemini API 키" autocomplete="off" spellcheck="false" aria-label="Gemini API 키">
-          <button class="ghost-btn small" id="btnSaveGemini" type="button">저장</button>
-        </div>
-        <div class="ai-key-status">
-          <span class="hint" id="geminiStatus">미설정 — 기본 행동학 + 내 고양이 사전으로 분석해요.</span>
-          <button class="ghost-btn tiny danger" id="btnRemoveGemini" type="button" hidden>키 삭제</button>
-        </div>
-      </div>
+      </details>
       <p class="footnote">내말을 들어줘의 해석은 확률 기반 참고이며 수의학적 진단이 아니에요. 건강이 걱정되면 수의사와 상담하세요. 모든 기록은 이 기기에만 저장돼요.</p>
     </section>
   </main>
