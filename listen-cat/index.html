@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="내말을 들어줘 — 우리 고양이의 울음소리와 몸짓, 상황을 함께 읽어 뜻을 추정하고 우리 고양이만의 말 사전을 만들어 주는 앱">
+<meta name="color-scheme" content="light">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#FFFBF5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="내말을 들어줘">
+<title>내말을 들어줘 — 우리 고양이 말 해석</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true">
+          <path d="M10 21 L8 8 Q8 6 10 7 L18 12 Q24 10 30 12 L38 7 Q40 6 40 8 L38 21 Q41 26 40 31 C39 38 32 42 24 42 C16 42 9 38 8 31 Q7 26 10 21 Z" fill="#3E6B5C"/>
+          <circle cx="17" cy="25" r="2.4" fill="#FFFBF5"/>
+          <circle cx="31" cy="25" r="2.4" fill="#FFFBF5"/>
+          <path d="M21 31 Q24 34 27 31" stroke="#F2A65A" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>내말을 들어줘</h1>
+        <p>우리 고양이의 소리와 몸짓을 읽어요</p>
+      </div>
+    </div>
+    <button class="cat-chip" id="headerCatChip" type="button" aria-label="우리 고양이 프로필 보기">
+      <span class="cat-chip-avatar" id="headerCatAvatar">🐱</span>
+      <span class="cat-chip-name" id="headerCatName">우리 고양이</span>
+    </button>
+  </header>
+
+  <main class="main" id="main">
+    <!-- ============ TAB 1: 즉시 분석 ============ -->
+    <section class="tab-panel active" id="tab-analyze" data-tab="analyze" role="tabpanel" aria-label="즉시 분석">
+      <div class="hero-card">
+        <div class="hero-eyebrow">🐾 고양이 전용 말 해석</div>
+        <h2 class="hero-title">지금 우리 고양이,<br>무슨 말을 하는 걸까요?</h2>
+        <p class="hero-sub">짧은 영상·사진·소리를 올리면 소리 특징과 몸짓, 상황을 함께 읽어 드려요. 우리 고양이만의 말투는 사전에 쌓일수록 더 똑똑해져요.</p>
+        <div class="capture-grid">
+          <button class="capture-btn" id="btnRecordVideo" type="button">
+            <span class="cap-emoji">🎥</span><span class="cap-label">영상 촬영</span><span class="cap-sub">카메라+마이크</span>
+          </button>
+          <button class="capture-btn" id="btnRecordAudio" type="button">
+            <span class="cap-emoji">🎤</span><span class="cap-label">소리 녹음</span><span class="cap-sub">3~5초면 충분</span>
+          </button>
+          <button class="capture-btn" id="btnPickFile" type="button">
+            <span class="cap-emoji">📁</span><span class="cap-label">파일 올리기</span><span class="cap-sub">사진·영상·소리</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="card record-card" id="recordCard" hidden>
+        <div class="record-preview" id="recordPreview"><video id="recordVideo" muted playsinline></video></div>
+        <div class="record-row">
+          <span class="rec-dot" aria-hidden="true"></span>
+          <span id="recordLabel">녹음 중…</span>
+          <span class="record-time" id="recordTime">0.0초</span>
+          <button class="danger-btn small" id="btnStopRecord" type="button">■ 멈추기</button>
+        </div>
+      </div>
+
+      <div class="card media-card" id="mediaCard" hidden>
+        <div class="media-preview" id="mediaPreview"></div>
+        <div class="media-meta">
+          <div class="media-meta-text">
+            <b id="mediaTitle">선택한 미디어</b>
+            <p id="mediaSub" class="muted small"></p>
+          </div>
+          <button class="ghost-btn tiny" id="btnClearMedia" type="button">지우기</button>
+        </div>
+      </div>
+
+      <div class="card context-card">
+        <div class="sample-row">
+          <div class="row-head">
+            <b>샘플로 먼저 체험해 보기</b>
+            <span class="muted tiny">가상 소리 특징으로 흐름을 체험해요</span>
+          </div>
+          <div class="chips sample-chips" id="sampleChips"></div>
+        </div>
+        <div class="divider"></div>
+        <div class="card-head">
+          <h2>어디서, 어떤 모습이었나요?</h2>
+        </div>
+        <p class="muted small">장소와 자세를 고르면 해석이 더 정확해져요. 건너뛰어도 괜찮아요.</p>
+        <div class="sub-label">📍 장소</div>
+        <div class="chips" id="zoneChips"></div>
+        <div class="sub-label">🐈 자세·행동 <span class="muted tiny">여러 개 선택 가능</span></div>
+        <div class="chips" id="postureChips"></div>
+      </div>
+
+      <button class="primary-btn big" id="btnAnalyze" type="button">🔎 소리·몸짓 분석하기</button>
+      <div class="hint center" id="analyzeHint">영상·사진·소리를 올리거나 샘플을 골라 주세요.</div>
+      <p class="footnote">해석은 확률 기반 참고이며 수의학적 진단이 아니에요. 아이가 아파 보이면 수의사와 상담하세요.</p>
+    </section>
+
+    <!-- ============ TAB 2: 장시간 관찰 ============ -->
+    <section class="tab-panel" id="tab-watch" data-tab="watch" role="tabpanel" aria-label="장시간 관찰">
+      <div class="card watch-stage">
+        <div class="video-wrap" id="videoWrap">
+          <video id="watchVideo" muted playsinline autoplay></video>
+          <div class="video-placeholder" id="videoPlaceholder">
+            <div class="placeholder-icon">📷</div>
+            <b>휴대폰을 거치대에 세우고<br>고양이 자리를 비춰 주세요</b>
+            <span>소리나 움직임이 감지되면 자동으로 기록해요</span>
+          </div>
+          <div class="live-badge" id="liveBadge" hidden><span class="live-dot"></span>관찰 중</div>
+          <div class="zone-pill" id="zonePill">📍 자동</div>
+        </div>
+        <div class="meters">
+          <div class="meter-row">
+            <span class="meter-label">🔊 소리</span>
+            <div class="meter"><i id="micBar"></i></div>
+            <b class="meter-val" id="micVal">-</b>
+          </div>
+          <div class="meter-row">
+            <span class="meter-label">🌀 움직임</span>
+            <div class="meter"><i id="motionBar"></i></div>
+            <b class="meter-val" id="motionVal">-</b>
+          </div>
+        </div>
+
+        <div class="watch-controls">
+          <div class="control-block">
+            <span class="sub-label">민감도</span>
+            <div class="seg" id="sensSeg" role="group" aria-label="민감도">
+              <button type="button" data-sens="low">낮음</button>
+              <button type="button" data-sens="normal" class="active">보통</button>
+              <button type="button" data-sens="high">높음</button>
+            </div>
+          </div>
+          <div class="control-block">
+            <span class="sub-label">관찰 구역</span>
+            <div class="chips small" id="watchZoneChips"></div>
+          </div>
+        </div>
+
+        <div class="watch-actions">
+          <button class="primary-btn" id="btnWatchToggle" type="button">📷 관찰 시작</button>
+          <button class="ghost-btn" id="btnDemoEvent" type="button">✨ 데모 이벤트 추가</button>
+        </div>
+        <p class="hint" id="watchHint">관찰을 시작하면 10초에 한 번, 소리·움직임이 큰 순간만 골라 기록해요. 카메라가 없어도 아래 ‘데모 이벤트 추가’로 체험해 볼 수 있어요.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>관찰 타임라인</h2>
+          <span class="count-pill" id="watchCount">0</span>
+        </div>
+        <div id="watchTimeline" class="timeline"></div>
+      </div>
+      <p class="footnote">장시간 관찰은 기기 화면이 켜져 있는 동안에만 동작해요. 영상과 소리는 기기 밖으로 나가지 않아요.</p>
+    </section>
+
+    <!-- ============ TAB 3: 고양이 사전 ============ -->
+    <section class="tab-panel" id="tab-dict" data-tab="dict" role="tabpanel" aria-label="고양이 사전">
+      <div class="card profile-card">
+        <div class="profile-avatar" id="profileAvatar">🐱</div>
+        <div class="profile-info">
+          <h2 id="profileName">우리 고양이</h2>
+          <p id="profileMeta" class="muted small">‘수정’을 눌러 이름과 메모를 적어 보세요</p>
+        </div>
+        <button class="ghost-btn small" id="btnEditProfile" type="button">수정</button>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat"><b id="statHistory">0</b><span>관찰 기록</span></div>
+        <div class="stat"><b id="statPatterns">0</b><span>사전 패턴</span></div>
+        <div class="stat"><b id="statVerified">0</b><span>맞아요 확인</span></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>우리 고양이 사전</h2>
+          <span class="muted tiny">장소 · 소리 · 자세별 학습</span>
+        </div>
+        <p class="muted small">분석 결과에 <b>맞아요</b>나 <b>사실 이 뜻</b>으로 답할수록 이 고양이만의 패턴이 쌓여요.</p>
+        <div id="dictList" class="dict-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>관찰 기록</h2>
+          <div class="head-actions">
+            <button class="ghost-btn tiny" id="btnExport" type="button">JSON 내보내기</button>
+            <button class="ghost-btn tiny danger" id="btnClearAll" type="button">전체 초기화</button>
+          </div>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </div>
+
+      <div class="card ai-card">
+        <div class="card-head">
+          <h2>AI 정밀 분석 <span class="optional-tag">선택 사항</span></h2>
+        </div>
+        <p class="muted small">Gemini API 키를 넣으면 영상·사진·소리를 AI가 함께 읽어 더 자세히 해석해요. 키는 <b>이 브라우저에만</b> 저장되고, AI 분석을 누를 때만 Google로 전송돼요.</p>
+        <div class="ai-key-row">
+          <input id="geminiKeyInput" type="password" placeholder="여기에 Gemini API 키" autocomplete="off" spellcheck="false" aria-label="Gemini API 키">
+          <button class="ghost-btn small" id="btnSaveGemini" type="button">저장</button>
+        </div>
+        <div class="ai-key-status">
+          <span class="hint" id="geminiStatus">미설정 — 기본 행동학 + 내 고양이 사전으로 분석해요.</span>
+          <button class="ghost-btn tiny danger" id="btnRemoveGemini" type="button" hidden>키 삭제</button>
+        </div>
+      </div>
+      <p class="footnote">내말을 들어줘의 해석은 확률 기반 참고이며 수의학적 진단이 아니에요. 건강이 걱정되면 수의사와 상담하세요. 모든 기록은 이 기기에만 저장돼요.</p>
+    </section>
+  </main>
+
+  <nav class="tabbar" role="tablist" aria-label="주요 화면">
+    <button class="tab-btn active" data-tab="analyze" id="tabBtnAnalyze" role="tab" aria-selected="true" type="button">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="12" width="4" height="7" rx="2"/><rect x="17" y="12" width="4" height="7" rx="2"/><path d="M19 19v1a2 2 0 0 1-2 2h-3"/></svg>
+      <span>즉시 분석</span>
+    </button>
+    <button class="tab-btn" data-tab="watch" id="tabBtnWatch" role="tab" aria-selected="false" type="button">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10.5 22 7v10l-6-3.5"/></svg>
+      <span>장시간 관찰</span>
+    </button>
+    <button class="tab-btn" data-tab="dict" id="tabBtnDict" role="tab" aria-selected="false" type="button">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h13"/><path d="M8 8h7M8 11.5h5"/></svg>
+      <span>고양이 사전</span>
+    </button>
+  </nav>
+</div>
+
+<!-- 입력 파일 (숨김) -->
+<input type="file" id="fileInput" accept="video/*,audio/*,image/*" hidden>
+
+<!-- 시트(바텀시트) -->
+<div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+
+<!-- 분석 결과 시트 -->
+<div class="sheet sheet-result" id="resultSheet" role="dialog" aria-modal="true" aria-labelledby="resultHeading" hidden>
+  <div class="sheet-grab" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 id="resultHeading">분석 결과</h2>
+    <button class="icon-btn" id="resultClose" type="button" aria-label="닫기">✕</button>
+  </div>
+  <div class="sheet-body" id="resultBody"></div>
+</div>
+
+<!-- 뜻 정정 시트 -->
+<div class="sheet sheet-list" id="intentSheet" role="dialog" aria-modal="true" aria-labelledby="intentHeading" hidden>
+  <div class="sheet-grab" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <div>
+      <h2 id="intentHeading">사실은 어떤 뜻이었나요?</h2>
+      <p class="muted small">가장 가까운 뜻을 골라 주세요. 사전에 바로 반영돼요.</p>
+    </div>
+    <button class="icon-btn" id="intentClose" type="button" aria-label="닫기">✕</button>
+  </div>
+  <div class="sheet-body" id="intentList"></div>
+</div>
+
+<!-- 프로필 수정 시트 -->
+<div class="sheet sheet-form" id="profileSheet" role="dialog" aria-modal="true" aria-labelledby="profileHeading" hidden>
+  <div class="sheet-grab" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 id="profileHeading">우리 고양이 프로필</h2>
+    <button class="icon-btn" id="profileClose" type="button" aria-label="닫기">✕</button>
+  </div>
+  <div class="sheet-body">
+    <label class="field">
+      <span>이름</span>
+      <input id="editName" type="text" maxlength="20" placeholder="예: 초코, 나비" autocomplete="off">
+    </label>
+    <label class="field">
+      <span>나이 · 품종 등 (선택)</span>
+      <input id="editAge" type="text" maxlength="40" placeholder="예: 3살 · 코리안 숏헤어" autocomplete="off">
+    </label>
+    <label class="field">
+      <span>메모 (선택)</span>
+      <textarea id="editNote" rows="2" maxlength="120" placeholder="예: 밥 달라고 할 때 짧게 야옹해요"></textarea>
+    </label>
+    <div class="field">
+      <span>아바타 색</span>
+      <div class="swatches" id="colorSwatches">
+        <button type="button" class="swatch" data-color="sage" style="--sw:#3E6B5C" aria-label="세이지"></button>
+        <button type="button" class="swatch" data-color="amber" style="--sw:#E2903F" aria-label="앰버"></button>
+        <button type="button" class="swatch" data-color="rose" style="--sw:#C96A78" aria-label="로즈"></button>
+        <button type="button" class="swatch" data-color="sky" style="--sw:#5B8CA8" aria-label="스카이"></button>
+        <button type="button" class="swatch" data-color="plum" style="--sw:#8A6BA8" aria-label="플럼"></button>
+      </div>
+    </div>
+    <div class="field">
+      <span>아바타 표정</span>
+      <div class="emoji-picker" id="emojiPicker">
+        <button type="button" data-emoji="🐱">🐱</button>
+        <button type="button" data-emoji="🐈">🐈</button>
+        <button type="button" data-emoji="🐈‍⬛">🐈‍⬛</button>
+        <button type="button" data-emoji="😺">😺</button>
+        <button type="button" data-emoji="😻">😻</button>
+      </div>
+    </div>
+    <button class="primary-btn big" id="btnSaveProfile" type="button">저장하기</button>
+  </div>
+</div>
+
+<!-- 확인 시트 -->
+<div class="sheet sheet-confirm" id="confirmSheet" role="dialog" aria-modal="true" aria-labelledby="confirmHeading" hidden>
+  <div class="sheet-grab" aria-hidden="true"></div>
+  <div class="sheet-body confirm-body">
+    <h2 id="confirmHeading">정말 지울까요?</h2>
+    <p id="confirmText" class="muted"></p>
+    <div class="confirm-btns">
+      <button class="ghost-btn" id="confirmCancel" type="button">취소</button>
+      <button class="danger-btn" id="confirmOk" type="button">지우기</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "내말을 들어줘 — 우리 고양이 말 해석",
+  "short_name": "내말을 들어줘",
+  "description": "우리 고양이의 울음소리와 몸짓, 상황을 함께 읽어 뜻을 추정하고 우리 고양이만의 말 사전을 만들어 주는 앱",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFBF5",
+  "theme_color": "#FFFBF5",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

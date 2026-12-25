@@ -1,0 +1,1596 @@
+/* =========================================================================
+ * app.js — 내말을 들어줘 (UI 컨트롤러)
+ *  - 즉시 분석(영상·사진·소리) / 장시간 관찰(카메라+마이크) / 우리 고양이 사전
+ *  - 모든 데이터는 기기(localStorage + IndexedDB)에만 저장됩니다.
+ * ========================================================================= */
+import {
+  SOUND_GROUPS, SOUND_TYPES, ZONES, POSTURES, INTENTS, INTENT_LIST,
+  SAMPLE_CASES, soundFromSample, inferIntent, applyFeedback,
+  savePatternWithoutFeedback, dictionaryConfidence, topIntentOfEntry,
+  dictKeyFor, postureSummary,
+} from './ethology.js';
+import { analyzeBlob, analyzeRealtimeWindow, extractThumbnail } from './audio-analyzer.js';
+
+/* ------------------------------ 기본 도우미 ------------------------------ */
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const uid = (p = 'id') => `${p}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+const pad2 = (n) => String(n).padStart(2, '0');
+const fmtTime = (ts) => { const d = new Date(ts); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`; };
+const fmtDateTime = (ts) => { const d = new Date(ts); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+const fmtSize = (b) => b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(b / 1024))}KB`;
+
+const LS_KEY = 'listenCat.v1';
+const GEMINI_LS = 'listenCat.geminiKey.v1';
+const GEMINI_MODEL = 'gemini-2.5-flash';
+const MAX_HISTORY = 60;
+const MAX_GEMINI_BYTES = 12 * 1024 * 1024;
+
+const PROFILE_COLORS = { sage: '#E6F0EA', amber: '#FFEEDB', rose: '#FBE7EA', sky: '#E5F0F7', plum: '#F0E8F7' };
+
+/* ------------------------------ 상태 ------------------------------ */
+let state = {
+  profile: { name: '우리 고양이', age: '', note: '', color: 'sage', emoji: '🐱' },
+  dict: {},
+  history: [],
+};
+let geminiKey = '';
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && typeof p === 'object') {
+        state.profile = Object.assign({ name: '우리 고양이', age: '', note: '', color: 'sage', emoji: '🐱' }, p.profile || {});
+        state.dict = p.dict && typeof p.dict === 'object' ? p.dict : {};
+        state.history = Array.isArray(p.history) ? p.history : [];
+      }
+    }
+  } catch (_) { /* 손상된 저장값은 무시하고 새로 시작 */ }
+  try { geminiKey = localStorage.getItem(GEMINI_LS) || ''; } catch (_) { geminiKey = ''; }
+}
+let saveTimer = null;
+function saveState(immediate = true) {
+  if (immediate) {
+    try { localStorage.setItem(LS_KEY, JSON.stringify({ version: 1, profile: state.profile, dict: state.dict, history: state.history })); } catch (_) {}
+  } else {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => saveState(true), 250);
+  }
+}
+
+/* ------------------------------ IndexedDB (사진·소리) ------------------------------ */
+let idbPromise = null;
+function openIDB() {
+  if (idbPromise) return idbPromise;
+  idbPromise = new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) return reject(new Error('no indexedDB'));
+    const r = indexedDB.open('listen-cat-media', 1);
+    r.onupgradeneeded = () => {
+      if (!r.result.objectStoreNames.contains('media')) r.result.createObjectStore('media', { keyPath: 'id' });
+    };
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  }).catch((e) => { idbPromise = null; throw e; });
+  return idbPromise;
+}
+async function idbPut(id, obj) {
+  try {
+    const db = await openIDB();
+    return await new Promise((resolve) => {
+      try {
+        const tx = db.transaction('media', 'readwrite');
+        tx.objectStore('media').put({ ...obj, id, updatedAt: Date.now() });
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch (_) { resolve(false); }
+    });
+  } catch (_) { return false; }
+}
+async function idbGet(id) {
+  try {
+    const db = await openIDB();
+    return await new Promise((resolve) => {
+      try {
+        const req = db.transaction('media', 'readonly').objectStore('media').get(id);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      } catch (_) { resolve(null); }
+    });
+  } catch (_) { return null; }
+}
+async function idbDel(id) {
+  try {
+    const db = await openIDB();
+    return await new Promise((resolve) => {
+      try {
+        const tx = db.transaction('media', 'readwrite');
+        tx.objectStore('media').delete(id);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch (_) { resolve(false); }
+    });
+  } catch (_) { return false; }
+}
+async function idbClear() {
+  try {
+    const db = await openIDB();
+    return await new Promise((resolve) => {
+      try {
+        const tx = db.transaction('media', 'readwrite');
+        tx.objectStore('media').clear();
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch (_) { resolve(false); }
+    });
+  } catch (_) { return false; }
+}
+
+async function pruneHistory() {
+  while (state.history.length > MAX_HISTORY) {
+    const old = state.history.pop();
+    if (old && old.id) await idbDel(old.id);
+  }
+}
+
+/* ------------------------------ 토스트 ------------------------------ */
+let toastTimer = null;
+function toast(msg, ms = 2200) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, ms);
+}
+
+/* ------------------------------ 공통 라벨 ------------------------------ */
+const zoneById = (id) => ZONES.find(z => z.id === id) || ZONES[ZONES.length - 1];
+const postureLabel = (id) => (POSTURES.find(p => p.id === id) || {}).label || id;
+const intentById = (id) => INTENTS[id] || null;
+const soundLabelOf = (subtype) => (SOUND_TYPES[subtype] && SOUND_TYPES[subtype].label) || '소리 미상';
+
+function patternLine(zone, subtype, postures) {
+  const z = zoneById(zone);
+  return `${z.emoji} ${z.label} · ${soundLabelOf(subtype)} · ${postureSummary(postures || [])}`;
+}
+
+/* =========================================================================
+ * 탭 / 시트
+ * ========================================================================= */
+function switchTab(tab) {
+  $$('.tab-btn').forEach(b => {
+    const on = b.dataset.tab === tab;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  $$('.tab-panel').forEach(p => p.classList.toggle('active', p.dataset.tab === tab));
+  try { window.scrollTo({ top: 0 }); } catch (_) {}
+  if (tab === 'dict') { renderDict(); renderHistory(); hydrateHistoryMedia(); }
+  if (tab === 'watch') renderWatchTimeline();
+}
+
+function openSheet(id) {
+  $('#sheetBackdrop').hidden = false;
+  const el = document.getElementById(id);
+  if (el) el.hidden = false;
+}
+function closeSheet(id) {
+  const el = document.getElementById(id);
+  if (el) el.hidden = true;
+  const anyOpen = ['resultSheet', 'intentSheet', 'profileSheet', 'confirmSheet'].some(sid => !document.getElementById(sid).hidden);
+  if (!anyOpen) $('#sheetBackdrop').hidden = true;
+}
+function closeAllSheets() {
+  ['resultSheet', 'intentSheet', 'profileSheet', 'confirmSheet'].forEach(id => { document.getElementById(id).hidden = true; });
+  $('#sheetBackdrop').hidden = true;
+}
+
+let confirmCallback = null;
+function askConfirm({ title, text, okLabel = '지우기', onOk }) {
+  $('#confirmHeading').textContent = title;
+  $('#confirmText').textContent = text;
+  $('#confirmOk').textContent = okLabel;
+  confirmCallback = onOk;
+  openSheet('confirmSheet');
+}
+
+/* =========================================================================
+ * 프로필 / 사전 / 기록 렌더
+ * ========================================================================= */
+function renderProfile() {
+  const p = state.profile;
+  const nm = (p.name || '').trim() || '우리 고양이';
+  $('#headerCatName').textContent = nm;
+  $('#headerCatAvatar').textContent = p.emoji || '🐱';
+  $('#headerCatAvatar').style.background = PROFILE_COLORS[p.color] || PROFILE_COLORS.sage;
+  $('#profileAvatar').textContent = p.emoji || '🐱';
+  $('#profileAvatar').style.background = PROFILE_COLORS[p.color] || PROFILE_COLORS.sage;
+  $('#profileName').textContent = nm;
+  const meta = [p.age, p.note].map(s => (s || '').trim()).filter(Boolean).join(' · ');
+  $('#profileMeta').textContent = meta || '‘수정’을 눌러 이름과 메모를 적어 보세요';
+}
+
+function renderStats() {
+  $('#statHistory').textContent = String(state.history.length);
+  $('#statPatterns').textContent = String(Object.keys(state.dict).length);
+  const verified = Object.values(state.dict).reduce((a, e) => a + (e.verified || 0), 0);
+  $('#statVerified').textContent = String(verified);
+}
+
+function renderDict() {
+  const box = $('#dictList');
+  const entries = Object.entries(state.dict)
+    .filter(([, e]) => e && e.count > 0)
+    .sort((a, b) => (b[1].lastSeen || 0) - (a[1].lastSeen || 0));
+  if (!entries.length) {
+    box.innerHTML = `<div class="empty-box"><b>아직 쌓인 패턴이 없어요</b>즉시 분석이나 장시간 관찰에서 결과를 보고 ‘맞아요’·‘사실 이 뜻’을 눌러 주면, 이 고양이만의 말 사전이 만들어져요.</div>`;
+    return;
+  }
+  box.innerHTML = entries.map(([key, e]) => {
+    const top = topIntentOfEntry(e);
+    const intent = top ? (INTENTS[top.id] || { emoji: '❔', short: top.id, label: top.id }) : { emoji: '❔', short: '미확인', label: '미확인' };
+    const conf = typeof e.confidence === 'number' ? e.confidence : dictionaryConfidence(e);
+    const pat = patternLine(e.zone, e.subtype, e.postures || []);
+    return `
+      <div class="dict-item" data-dict-key="${esc(key)}">
+        <div class="dict-top">
+          <div>
+            <div class="dict-kicker">${esc(pat)}</div>
+            <div class="dict-intent"><span>${intent.emoji}</span><span>${esc(intent.short)}</span></div>
+          </div>
+          <div class="dict-conf"><b>${conf}%</b><span>사전 신뢰도</span></div>
+        </div>
+        <div class="dict-bar"><i style="width:${clamp(conf, 0, 100)}%"></i></div>
+        <div class="dict-foot">
+          <span>관찰 ${e.count || 0}회 · 맞아요 확인 ${e.verified || 0}회${e.lastSeen ? ` · 마지막 ${fmtDateTime(e.lastSeen)}` : ''}</span>
+          <button type="button" data-del-dict="${esc(key)}">삭제</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderHistory() {
+  const box = $('#historyList');
+  if (!state.history.length) {
+    box.innerHTML = `<div class="empty-box"><b>아직 관찰 기록이 없어요</b>결과 화면에서 ‘맞아요’를 누르거나 ‘사전에 저장’을 하면 여기에 기록이 남아요.</div>`;
+    return;
+  }
+  box.innerHTML = state.history.map(it => {
+    const z = zoneById(it.zone);
+    const soundEmoji = (SOUND_TYPES[it.subtype] && SOUND_TYPES[it.subtype].emoji) || '🐾';
+    const topIntent = intentById(it.top && it.top.id);
+    const topLabel = topIntent ? topIntent.short : ((it.top && it.top.short) || '미확인');
+    const topEmoji = topIntent ? topIntent.emoji : ((it.top && it.top.emoji) || '❔');
+    const badges = [];
+    if (it.isDemo) badges.push('<span class="tag demo">샘플·데모</span>');
+    if (it.mode === 'watch') badges.push('<span class="tag live">관찰</span>');
+    if (it.verified === true) badges.push('<span class="tag saved">✓ 맞아요</span>');
+    if (it.verified === false && it.correctedTo) badges.push(`<span class="tag" style="background:#E7EDFF;color:#3D4E8C">✏️ ${esc(it.correctedTo.emoji || '')} ${esc(it.correctedTo.label || '')}(으)로 정정</span>`);
+    if (it.source === 'gemini') badges.push('<span class="tag" style="background:#F0E8FF;color:#4A3B8C">✨ AI</span>');
+    return `
+      <div class="history-item" data-history-id="${esc(it.id)}">
+        <div class="hi-thumb" data-media-id="${esc(it.id)}">${soundEmoji}</div>
+        <div class="hi-body">
+          <div class="hi-top">
+            <span class="tl-time">${fmtDateTime(it.ts)}</span>
+            <span>${z.emoji} ${esc(z.label)}</span>
+            ${badges.join('')}
+          </div>
+          <div class="hi-intent">${topEmoji} ${esc(topLabel)}<small>${it.top ? it.top.prob + '%' : ''} · ${esc(soundLabelOf(it.subtype))}</small></div>
+          <div class="hi-foot">
+            ${it.hasAudio ? `<button type="button" data-play="${esc(it.id)}">▶ 소리 듣기</button>` : ''}
+            <button type="button" class="danger" data-del-history="${esc(it.id)}">삭제</button>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+  hydrateHistoryMedia();
+}
+
+async function hydrateHistoryMedia() {
+  const nodes = $$('#historyList .hi-thumb[data-media-id]');
+  for (const node of nodes) {
+    const id = node.dataset.mediaId;
+    if (node.dataset.loaded === '1') continue;
+    const media = await idbGet(id);
+    if (media && media.thumb) {
+      node.dataset.loaded = '1';
+      const img = new Image();
+      img.alt = '';
+      img.src = media.thumb;
+      node.innerHTML = '';
+      node.appendChild(img);
+    }
+  }
+}
+
+function renderAll() {
+  renderProfile();
+  renderStats();
+  renderDict();
+  renderHistory();
+  updateGeminiUI();
+}
+
+/* =========================================================================
+ * 탭 1 — 즉시 분석
+ * ========================================================================= */
+const sel = { zone: null, postures: new Set(), sampleId: null };
+let pending = null;      // { kind, file?, previewUrl, thumb, name, size, sample? }
+let currentResult = null;
+
+function renderChips() {
+  // 장소
+  const zBox = $('#zoneChips');
+  zBox.innerHTML = ZONES.map(z =>
+    `<button type="button" class="chip ${sel.zone === z.id ? 'selected' : ''}" data-zone="${z.id}">${z.emoji} ${esc(z.label)}</button>`
+  ).join('');
+  // 자세
+  const pBox = $('#postureChips');
+  pBox.innerHTML = POSTURES.map(p =>
+    `<button type="button" class="chip ${sel.postures.has(p.id) ? 'selected' : ''}" data-posture="${p.id}">${esc(p.label)}</button>`
+  ).join('');
+  // 샘플
+  const sBox = $('#sampleChips');
+  sBox.innerHTML = SAMPLE_CASES.slice(0, 4).map(c =>
+    `<button type="button" class="chip sample ${sel.sampleId === c.id ? 'selected' : ''}" data-sample="${c.id}">${c.emoji} ${esc(c.name)}</button>`
+  ).join('');
+  updateAnalyzeHint();
+}
+
+function updateAnalyzeHint() {
+  let msg = '영상·사진·소리를 올리거나 샘플을 골라 주세요.';
+  if (pending) {
+    if (pending.kind === 'sample') msg = `‘${pending.sample.name}’ 샘플이 준비됐어요. 아래 분석하기를 눌러 주세요.`;
+    else if (pending.kind === 'image') msg = '사진이 준비됐어요. 소리 없이 상황·자세·사전으로 추정해요.';
+    else if (pending.kind === 'audio') msg = '소리가 준비됐어요. 분석하기를 눌러 소리 특징을 읽어 보세요.';
+    else msg = '영상이 준비됐어요. 분석하기를 눌러 소리와 상황을 함께 읽어 보세요.';
+  } else if (sel.zone || sel.postures.size) {
+    msg = '장소·자세가 선택됐어요. 영상·사진·소리를 올리거나 샘플을 골라 주세요.';
+  }
+  $('#analyzeHint').textContent = msg;
+}
+
+function clearPending() {
+  if (pending && pending.previewUrl) { try { URL.revokeObjectURL(pending.previewUrl); } catch (_) {} }
+  pending = null;
+}
+
+function renderMediaPreview() {
+  const card = $('#mediaCard');
+  if (!pending) { card.hidden = true; $('#mediaPreview').innerHTML = ''; return; }
+  card.hidden = false;
+  const prev = $('#mediaPreview');
+  if (pending.kind === 'sample') {
+    const s = pending.sample;
+    prev.innerHTML = `<div class="media-preview-placeholder"><span class="mp-emoji">${s.emoji}</span><div><b>샘플: ${esc(s.name)}</b><span>${esc(s.blurb)} · 가상 소리 특징으로 체험해요</span></div></div>`;
+    $('#mediaTitle').textContent = '샘플 미디어';
+    $('#mediaSub').textContent = '실제 마이크 없이도 분석 흐름을 체험할 수 있어요';
+  } else if (pending.kind === 'image') {
+    prev.innerHTML = `<img src="${pending.previewUrl}" alt="올린 사진">`;
+    $('#mediaTitle').textContent = pending.name;
+    $('#mediaSub').textContent = `사진 · ${fmtSize(pending.size)} · 소리 단서 없음`;
+  } else if (pending.kind === 'video') {
+    prev.innerHTML = `<video src="${pending.previewUrl}" controls playsinline preload="metadata"></video>`;
+    $('#mediaTitle').textContent = pending.name;
+    $('#mediaSub').textContent = `영상 · ${fmtSize(pending.size)} · 소리 트랙을 함께 분석해요`;
+  } else {
+    prev.innerHTML = `<audio src="${pending.previewUrl}" controls preload="metadata"></audio>`;
+    $('#mediaTitle').textContent = pending.name;
+    $('#mediaSub').textContent = `소리 · ${fmtSize(pending.size)}`;
+  }
+}
+
+function selectSample(id) {
+  const sample = SAMPLE_CASES.find(c => c.id === id);
+  if (!sample) return;
+  clearPending();
+  sel.sampleId = id;
+  sel.zone = sample.zone;
+  sel.postures = new Set(sample.postures);
+  pending = { kind: 'sample', sample, name: sample.name, size: 0, thumb: null };
+  renderChips();
+  renderMediaPreview();
+  // 미디어 카드로 부드럽게 스크롤
+  try { $('#mediaCard').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+}
+
+async function handleFileSelected(file) {
+  if (!file) return;
+  const kind = file.type.startsWith('video') ? 'video' : file.type.startsWith('audio') ? 'audio' : file.type.startsWith('image') ? 'image' : null;
+  if (!kind) { toast('영상·사진·소리 파일만 올릴 수 있어요.'); return; }
+  if (file.size > 80 * 1024 * 1024) { toast('파일이 너무 커요. 80MB 이하로 올려 주세요.'); return; }
+  clearPending();
+  sel.sampleId = null;
+  const previewUrl = URL.createObjectURL(file);
+  let thumb = null;
+  if (kind !== 'audio') { try { thumb = await extractThumbnail(file, 320); } catch (_) { thumb = null; } }
+  pending = { kind, file, previewUrl, thumb, name: file.name || '올린 파일', size: file.size };
+  renderChips();
+  renderMediaPreview();
+  toast(kind === 'image' ? '사진을 올렸어요 · 소리 없이 상황·자세로 추정해요' : '파일을 올렸어요');
+}
+
+async function runInstantAnalysis() {
+  const btn = $('#btnAnalyze');
+  if (!pending) { toast('영상·사진·소리를 올리거나 샘플을 먼저 골라 주세요.'); return; }
+  btn.disabled = true;
+  const prevLabel = btn.textContent;
+  btn.textContent = '🔎 분석 중…';
+  try {
+    let sound = null;
+    let soundError = null;
+    if (pending.kind === 'sample') {
+      sound = soundFromSample(pending.sample);
+    } else if (pending.kind === 'audio' || pending.kind === 'video') {
+      const res = await analyzeBlob(pending.file);
+      if (res && res.ok) {
+        sound = { ...res, source: 'audio' };
+      } else {
+        soundError = res && res.reason ? res.reason : 'decode_error';
+      }
+    }
+    const zone = sel.zone || 'other';
+    const postures = [...sel.postures];
+    const date = new Date();
+    const analysis = inferIntent({ zone, postures, sound, dict: state.dict, date });
+    analysis.zone = zone;
+    analysis.postures = postures;
+    currentResult = {
+      mode: 'instant', analysis, sound, pending, historyId: null, feedback: null,
+      ai: null, aiLoading: false, aiError: null, soundError, ts: date.getTime(),
+    };
+    renderResult(currentResult);
+    openSheet('resultSheet');
+    if (pending.kind === 'video' && soundError) toast('영상에서 소리를 읽지 못해 상황·자세로 추정했어요');
+  } catch (err) {
+    toast('분석 중 문제가 생겼어요. 다시 시도해 주세요.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = prevLabel;
+  }
+}
+
+/* --- 즉석 녹음 (MediaRecorder) --- */
+let rec = null;
+async function startRecording(withVideo) {
+  if (rec) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    toast('이 브라우저에서는 녹음을 지원하지 않아요. 파일 올리기나 샘플을 이용해 주세요.');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia(withVideo
+      ? { audio: true, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } }
+      : { audio: true });
+    if (typeof MediaRecorder === 'undefined') throw new Error('no MediaRecorder');
+    const candidates = withVideo
+      ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
+      : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/mpeg'];
+    let mime = '';
+    for (const m of candidates) { if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) { mime = m; break; } }
+    const recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    const chunks = [];
+    recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    recorder.onstop = () => {
+      clearInterval(rec && rec.timer);
+      clearTimeout(rec && rec.autoStop);
+      const finalMime = recorder.mimeType || mime || (withVideo ? 'video/webm' : 'audio/webm');
+      stream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
+      $('#recordCard').hidden = true;
+      $('#recordVideo').srcObject = null;
+      rec = null;
+      const blob = new Blob(chunks, { type: finalMime });
+      if (!blob.size) { toast('녹음된 내용이 없어요. 다시 시도해 주세요.'); return; }
+      const ext = finalMime.includes('mp4') ? (withVideo ? 'mp4' : 'm4a') : (withVideo ? 'webm' : 'webm');
+      const file = new File([blob], `녹음-${Date.now()}.${ext}`, { type: finalMime });
+      handleFileSelected(file);
+    };
+    recorder.start();
+    rec = { recorder, stream, chunks, withVideo, startedAt: performance.now(), timer: null, autoStop: null };
+    const card = $('#recordCard');
+    card.hidden = false;
+    card.classList.toggle('audio-only', !withVideo);
+    if (withVideo) {
+      const rv = $('#recordVideo');
+      rv.srcObject = stream;
+      rv.muted = true;
+      rv.play().catch(() => {});
+    }
+    $('#recordLabel').textContent = withVideo ? '영상 녹음 중…' : '소리 녹음 중…';
+    $('#recordTime').textContent = '0.0초';
+    rec.timer = setInterval(() => {
+      if (!rec) return;
+      $('#recordTime').textContent = `${((performance.now() - rec.startedAt) / 1000).toFixed(1)}초`;
+    }, 100);
+    rec.autoStop = setTimeout(() => stopRecording(), 15000);
+    try { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+    toast(withVideo ? '영상 녹음을 시작했어요. 고양이를 비춰 주세요' : '소리 녹음을 시작했어요. 3~5초면 충분해요');
+  } catch (err) {
+    toast('카메라·마이크 권한이 필요해요. 파일 올리기나 샘플로 체험해 보세요.');
+  }
+}
+function stopRecording() {
+  if (!rec) return;
+  clearInterval(rec.timer);
+  clearTimeout(rec.autoStop);
+  try { rec.recorder.stop(); } catch (_) {}
+}
+
+/* =========================================================================
+ * 분석 결과 시트
+ * ========================================================================= */
+function pickTop(t) {
+  return { id: t.id, emoji: t.emoji, label: t.label, short: t.short, prob: t.prob };
+}
+
+function soundMetaOf(res) {
+  const base = res.analysis;
+  const sound = res.sound || base.sound || null;
+  if (!sound) return { group: 'unknown', subtype: 'unknown', groupLabel: SOUND_GROUPS.unknown.label, subtypeLabel: '소리 미상', emoji: '❔', confidence: 0, cues: [] };
+  const group = sound.group || 'unknown';
+  const subtype = sound.subtype || 'unknown';
+  return {
+    group, subtype,
+    groupLabel: SOUND_GROUPS[group] ? SOUND_GROUPS[group].label : SOUND_GROUPS.unknown.label,
+    subtypeLabel: sound.aiLabel || sound.subtypeLabel || soundLabelOf(subtype),
+    emoji: (SOUND_TYPES[subtype] && SOUND_TYPES[subtype].emoji) || '🐾',
+    confidence: sound.confidence || 0,
+    cues: sound.cues || [],
+    features: sound.features || null,
+    isAI: !!sound.aiLabel,
+  };
+}
+
+function reasoningHtml(list) {
+  if (!list || !list.length) return '';
+  return `<ul class="reason-list">${list.map(r => `
+    <li>
+      <span class="reason-icon">${r.icon || '•'}</span>
+      <span class="reason-text"><b>${esc(r.title)}</b>${esc(r.text)}${r.detail ? `<span class="reason-detail">${esc(r.detail)}</span>` : ''}</span>
+    </li>`).join('')}</ul>`;
+}
+
+function intentCardHtml(intent, rank) {
+  const isTop = rank === 1;
+  return `
+    <div class="intent-card ${isTop ? 'top1' : 'top2'}">
+      <div class="intent-rank">${isTop ? '가장 가능성 높아요' : '다음으로 가능성 있어요'}</div>
+      <div class="intent-main">
+        <span class="intent-emoji">${intent.emoji || '❔'}</span>
+        <div class="intent-text">
+          <b>${esc(intent.label)}</b>
+          ${isTop ? `<p>${esc(intent.desc || '')}</p>` : ''}
+        </div>
+        <div class="intent-prob"><b>${intent.prob}%</b><span>가능성</span></div>
+      </div>
+      <div class="prob-bar"><i style="width:${clamp(intent.prob, 0, 100)}%"></i></div>
+    </div>`;
+}
+
+function renderResult(res) {
+  const body = $('#resultBody');
+  if (!res) { body.innerHTML = ''; return; }
+  const isAi = !!res.ai;
+  const shown = isAi ? res.ai : res.analysis;
+  const base = res.analysis;
+  const meta = isAi
+    ? { group: res.ai.sound?.group || 'unknown', subtype: res.ai.sound?.subtype || 'unknown', subtypeLabel: res.ai.sound?.subtypeLabel || res.ai.sound?.aiLabel || 'AI가 들은 소리', groupLabel: (SOUND_GROUPS[res.ai.sound?.group] || SOUND_GROUPS.unknown).label, emoji: (SOUND_TYPES[res.ai.sound?.subtype] && SOUND_TYPES[res.ai.sound.subtype].emoji) || '✨', confidence: res.ai.sound?.confidence || 0, isAI: true }
+    : soundMetaOf(res);
+  const group = SOUND_GROUPS[meta.group] ? meta.group : 'unknown';
+  const gInfo = SOUND_GROUPS[group];
+
+  let stripSub = '';
+  if (isAi) {
+    stripSub = `AI가 들은 소리: ${esc(meta.subtypeLabel)}${meta.confidence ? ` · 신뢰 ${meta.confidence}%` : ''}`;
+  } else if (meta.subtype !== 'unknown') {
+    const feat = meta.features;
+    const parts = [];
+    if (feat) {
+      if (feat.duration) parts.push(`${feat.duration.toFixed(2)}초`);
+      if (feat.pitchMedian) parts.push(`약 ${Math.round(feat.pitchMedian)}Hz`);
+    }
+    if (meta.confidence) parts.push(`판별 신뢰 ${meta.confidence}%`);
+    stripSub = parts.length ? parts.join(' · ') : '';
+  } else if (res.soundError) {
+    stripSub = '소리를 읽지 못해 상황·자세로 추정했어요';
+  } else {
+    stripSub = '소리 단서 없이 상황·자세·사전으로 추정했어요';
+  }
+
+  const dateText = fmtDateTime(res.ts || base.date || Date.now());
+  const intentLabel = (id) => { const i = intentById(id); return i ? i.short : id; };
+
+  let feedbackHtml = '';
+  if (res.feedback) {
+    const fb = res.feedback;
+    const fbIntent = intentById(fb.intentId) || { emoji: '📖', short: fb.intentId };
+    const pattern = patternLine(base.zone, meta.subtype, base.postures || []);
+    feedbackHtml = `
+      <div class="feedback-done" id="feedbackDone">
+        ${fb.type === 'agree' ? '📖 우리 고양이 사전에 기록했어요' : '✏️ 사실 이 뜻으로 사전을 고쳤어요'} — ${fbIntent.emoji} ${esc(fbIntent.short)}
+        <small>${esc(pattern)} · 사전 신뢰도 ${fb.confidence ?? '-'}%</small>
+      </div>`;
+  } else {
+    feedbackHtml = `
+      <div class="feedback-box" id="feedbackBox">
+        <div class="feedback-q">${res.historyId ? '이 해석이 맞나요?' : '이 해석이 맞나요? 답해 주면 우리 고양이 사전에 바로 쌓여요'}</div>
+        <div class="feedback-btns">
+          <button type="button" class="primary-btn" id="btnAgree" data-act="agree">👍 맞아요</button>
+          <button type="button" class="ghost-btn" id="btnCorrect" data-act="correct">✏️ 사실 이 뜻</button>
+        </div>
+      </div>`;
+  }
+
+  const canGemini = !isAi && !!geminiKey && !!(res.pending && res.pending.file) && res.pending.kind !== 'sample';
+  const actions = [];
+  if (!res.historyId) actions.push(`<button type="button" class="ghost-btn" data-act="save">📖 사전에 저장</button>`);
+  if (canGemini) actions.push(`<button type="button" class="ghost-btn ai-btn" data-act="gemini" ${res.aiLoading ? 'disabled' : ''}>${res.aiLoading ? '<span class="ai-loading"></span>AI 분석 중…' : '✨ Gemini 정밀 분석'}</button>`);
+  if (isAi) actions.push(`<button type="button" class="ghost-btn" data-act="base">🧠 기본 분석 결과로 보기</button>`);
+
+  const cautions = (shown.cautions || []).map(c => `<div class="caution-box"><b>⚠️ 참고하세요</b>${esc(c)}</div>`).join('');
+  const aiErrorHtml = res.aiError ? `<div class="caution-box" style="background:#FBEAE6;border-color:#EBC7BF;color:#8E3A2C"><b>⚠️ AI 분석에 실패했어요</b>${esc(res.aiError)}</div>` : '';
+
+  body.innerHTML = `
+    <div class="result-top">
+      <span class="source-badge ${isAi ? 'gemini' : 'base'}">${isAi ? '✨ Gemini AI 정밀 분석' : '🧠 기본 행동학 + 내 고양이 사전'}</span>
+      <span class="result-date">${esc(dateText)}</span>
+    </div>
+    <div class="group-strip ${group}">
+      <span class="g-emoji">${meta.emoji}</span>
+      <div>
+        <b>${esc(gInfo.label)} · ${esc(meta.subtypeLabel)}</b>
+        <span>${stripSub}</span>
+      </div>
+    </div>
+    ${intentCardHtml(shown.top1, 1)}
+    ${shown.top2 ? intentCardHtml(shown.top2, 2) : ''}
+    <div class="result-section-title">왜 이렇게 봤나요?</div>
+    ${reasoningHtml(shown.reasoning)}
+    ${cautions}
+    ${aiErrorHtml}
+    <p class="disclaimer">${isAi ? 'Gemini AI가 올린 미디어와 단서를 함께 읽어 추정한 결과예요. ' : ''}이 해석은 확률 기반 참고이며 수의학적 진단이 아니에요. 건강이 걱정되면 수의사와 상담하세요.</p>
+    ${feedbackHtml}
+    ${actions.length ? `<div class="result-actions">${actions.join('')}</div>` : ''}
+  `;
+}
+
+function ensureHistoryItem(res) {
+  if (res.historyId) {
+    const found = state.history.find(h => h.id === res.historyId);
+    if (found) return found;
+  }
+  const shown = res.ai || res.analysis;
+  const base = res.analysis;
+  const meta = soundMetaOf(res);
+
+  if (res.mode === 'watch' && res.event) {
+    const ev = res.event;
+    const id = ev.id;
+    const item = {
+      id, ts: ev.ts, mode: 'watch', isDemo: !!ev.isDemo, zone: ev.zone, postures: ev.postures || [],
+      subtype: meta.subtype, group: meta.group, soundLabel: meta.subtypeLabel,
+      top: pickTop(shown.top1), second: shown.top2 ? pickTop(shown.top2) : null,
+      source: res.ai ? 'gemini' : 'base', verified: null, correctedTo: null,
+      hasMedia: !!ev.thumb, hasAudio: !!(ev.audioBlob || ev.hasAudio),
+    };
+    state.history.unshift(item);
+    res.historyId = id;
+    res.event.historyId = id;
+    res.event.saved = true;
+    pruneHistory();
+    saveState();
+    renderAll();
+    return item;
+  }
+
+  const id = uid('h');
+  const item = {
+    id, ts: res.ts || Date.now(), mode: 'instant', isDemo: !!(res.pending && (res.pending.kind === 'sample' || res.pending.isDemo)),
+    zone: base.zone || 'other', postures: base.postures || [],
+    subtype: meta.subtype, group: meta.group, soundLabel: meta.subtypeLabel,
+    top: pickTop(shown.top1), second: shown.top2 ? pickTop(shown.top2) : null,
+    source: res.ai ? 'gemini' : 'base', verified: null, correctedTo: null,
+    hasMedia: !!(res.pending && res.pending.thumb), hasAudio: false,
+  };
+  res.historyId = id;
+  state.history.unshift(item);
+  pruneHistory();
+  saveState();
+  renderAll();
+
+  // 사진·소리는 IndexedDB에 저장 (용량 제한: 영상은 4MB 이하만 소리 보관)
+  if (res.pending && res.pending.kind !== 'sample' && res.pending.file) {
+    const p = res.pending;
+    const audio = p.kind === 'audio' ? p.file : (p.kind === 'video' && p.file.size <= 4 * 1024 * 1024 ? p.file : null);
+    idbPut(id, { thumb: p.thumb || null, audio }).then((ok) => {
+      if (ok) {
+        item.hasAudio = !!audio;
+        saveState(true);
+        renderHistory();
+      }
+    });
+  }
+  return item;
+}
+
+function handleSaveOnly(res) {
+  if (!res) return;
+  if (res.historyId) { toast('이미 사전에 저장했어요'); return; }
+  ensureHistoryItem(res);
+  if (res.mode === 'watch' && res.event) renderWatchTimeline();
+  renderResult(res);
+  toast('📖 사전에 저장했어요');
+}
+
+function handleFeedback(res, agree, chosenId) {
+  if (!res) return;
+  if (res.feedback) return;
+  const shown = res.ai || res.analysis;
+  const base = res.analysis;
+  const meta = soundMetaOf(res);
+  const intentId = agree ? shown.top1.id : chosenId;
+  if (!intentId || !intentById(intentId)) { toast('뜻을 찾지 못했어요. 다시 골라 주세요.'); return; }
+  const ctx = { zone: base.zone || 'other', subtype: meta.subtype, postures: base.postures || [] };
+  const entry = applyFeedback(state.dict, { ...ctx, intentId, agree, topIntentId: shown.top1.id });
+  const item = ensureHistoryItem(res);
+  if (item) {
+    item.verified = agree ? true : false;
+    item.subtype = meta.subtype; item.group = meta.group; item.soundLabel = meta.subtypeLabel;
+    item.top = pickTop(shown.top1);
+    item.source = res.ai ? 'gemini' : 'base';
+    if (!agree) {
+      const ci = INTENTS[intentId];
+      item.correctedTo = { id: intentId, emoji: ci.emoji, label: ci.short };
+    } else {
+      item.correctedTo = null;
+    }
+  }
+  if (res.mode === 'watch' && res.event) {
+    res.event.verified = agree;
+    res.event.feedback = { type: agree ? 'agree' : 'correct', intentId };
+    res.event.ai = res.ai;
+    res.event.saved = true;
+  }
+  res.feedback = { type: agree ? 'agree' : 'correct', intentId, confidence: entry.confidence };
+  saveState();
+  renderAll();
+  if (res.mode === 'watch') renderWatchTimeline();
+  renderResult(res);
+  const ci = INTENTS[intentId];
+  toast(agree ? '우리 고양이 사전에 기록했어요 📖' : `‘${ci.short}’(으)로 사전을 고쳤어요`);
+}
+
+function openIntentSheet(res) {
+  const cur = res.ai ? res.ai.top1.id : res.analysis.top1.id;
+  const ranked = res.analysis.ranked || [];
+  const probById = {};
+  ranked.forEach(r => { probById[r.id] = r.prob; });
+  $('#intentList').innerHTML = `<div class="intent-grid">${INTENT_LIST.map(i => `
+    <button type="button" class="intent-opt ${i.id === cur ? 'current' : ''}" data-intent="${i.id}">
+      <span class="opt-emoji">${i.emoji}</span>
+      <span>${esc(i.label)}<span class="opt-prob">${esc(i.short)}${probById[i.id] ? ` · 기본 추정 ${probById[i.id]}%` : ''}</span></span>
+    </button>`).join('')}</div>`;
+  openSheet('intentSheet');
+}
+
+/* --- 결과 시트 이벤트 위임 --- */
+function bindResultSheet() {
+  $('#resultClose').addEventListener('click', () => closeSheet('resultSheet'));
+  $('#resultBody').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn || !currentResult) return;
+    const act = btn.dataset.act;
+    if (act === 'agree') handleFeedback(currentResult, true);
+    else if (act === 'correct') openIntentSheet(currentResult);
+    else if (act === 'save') handleSaveOnly(currentResult);
+    else if (act === 'gemini') runGemini(currentResult);
+    else if (act === 'base') { currentResult.ai = null; currentResult.aiError = null; renderResult(currentResult); }
+  });
+  $('#intentClose').addEventListener('click', () => closeSheet('intentSheet'));
+  $('#intentList').addEventListener('click', (e) => {
+    const opt = e.target.closest('[data-intent]');
+    if (!opt || !currentResult) return;
+    closeSheet('intentSheet');
+    handleFeedback(currentResult, false, opt.dataset.intent);
+  });
+}
+
+/* =========================================================================
+ * Gemini AI 정밀 분석 (선택 사항)
+ * ========================================================================= */
+function updateGeminiUI() {
+  const status = $('#geminiStatus');
+  const removeBtn = $('#btnRemoveGemini');
+  const input = $('#geminiKeyInput');
+  if (geminiKey) {
+    status.textContent = '연결됨 — 분석 결과 화면에서 ‘✨ Gemini 정밀 분석’을 누를 수 있어요.';
+    status.classList.add('ok');
+    removeBtn.hidden = false;
+    input.placeholder = '저장됨 — 바꾸려면 새 키를 입력';
+  } else {
+    status.textContent = '미설정 — 기본 행동학 + 내 고양이 사전으로 분석해요.';
+    status.classList.remove('ok');
+    removeBtn.hidden = true;
+    input.placeholder = '여기에 Gemini API 키';
+  }
+}
+
+function arrayBufferToBase64(buf) {
+  const bytes = new Uint8Array(buf);
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+async function callGemini(file, baseContext) {
+  const primary = file.type || (file.name.endsWith('.wav') ? 'audio/wav' : 'application/octet-stream');
+  const b64 = arrayBufferToBase64(await file.arrayBuffer());
+  const z = zoneById(baseContext.zone);
+  const posturesText = (baseContext.postures || []).map(postureLabel).join(', ') || '선택 안 함';
+  const prompt = [
+    '너는 고양이 행동학(veterinary ethology) 전문가야. 첨부한 미디어는 고양이의 소리(또는 영상·사진)야.',
+    '첨부 미디어와 아래 단서를 함께 보고 고양이의 뜻을 추정해.',
+    `- 장소: ${z.label}`,
+    `- 관찰된 자세/행동: ${posturesText}`,
+    `- 촬영 시각: ${new Date().toLocaleString('ko-KR')}`,
+    '아래 intent_id 후보 중 가장 가능성 높은 뜻 2개를 골라. 반드시 지정된 JSON 형식만, 한국어로 짧게 답해.',
+    'intent_id 후보: food(배고픔·밥), attention(관심·놀이), door(문 열어줘), greeting(인사·반가움), content(편안·만족), hunting(사냥 흥분·채터링), anxious(긴장·불안), defensive(화남·방어 경고), pain(통증·불편), lonely(외로움), litter(화장실 요구·불편), affection(애정·스킨십)',
+    'JSON 형식: {"top1":{"intent_id":"...","confidence":0-100},"top2":{"intent_id":"...","confidence":0-100},"sound_group":"closed|open|vowel|unknown","sound_label":"예: 야옹, 트릴, 골골송, 채터링, 하악","reasoning":["이유 1","이유 2","이유 3"],"caution":["필요한 경우 주의 문구"]}',
+    '확률 기반 참고이며 수의학적 진단이 아니라는 점을 지켜. 미디어에 고양이 소리가 없으면 시각·상황 단서만으로 추정해.',
+  ].join('\n');
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+  const body = {
+    contents: [{ parts: [ { inline_data: { mime_type: primary, data: b64 } }, { text: prompt } ] }],
+    generationConfig: { temperature: 0.25, response_mime_type: 'application/json' },
+  };
+  const resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!resp.ok) {
+    let msg = `HTTP ${resp.status}`;
+    try { const j = await resp.json(); if (j.error && j.error.message) msg += ` · ${j.error.message}`; } catch (_) {}
+    throw new Error(msg);
+  }
+  const json = await resp.json();
+  const text = ((json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts) || [])
+    .map(p => p.text || '').join('');
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error('AI 응답에서 JSON을 찾지 못했어요.');
+  const parsed = JSON.parse(m[0]);
+  return parsed;
+}
+
+function buildAiResult(res, parsed) {
+  const base = res.analysis;
+  const pick = (t, fallback) => {
+    const id = t && t.intent_id;
+    if (id && INTENTS[id]) {
+      const conf = clamp(Math.round(Number(t.confidence) || fallback.prob), 5, 95);
+      return { ...INTENTS[id], prob: conf };
+    }
+    return fallback;
+  };
+  const top1 = pick(parsed.top1, base.top1);
+  let top2 = pick(parsed.top2, base.top2);
+  if (top2.id === top1.id) top2 = base.top2 && base.top2.id !== top1.id ? base.top2 : base.ranked.find(r => r.id !== top1.id) || base.top2;
+  const group = ['closed', 'open', 'vowel', 'unknown'].includes(parsed.sound_group) ? parsed.sound_group : (base.sound?.group || 'unknown');
+  const baseSound = res.sound || base.sound || null;
+  const subtype = baseSound && baseSound.subtype && baseSound.subtype !== 'unknown' ? baseSound.subtype : (group === 'vowel' ? 'meow' : group === 'closed' ? 'trill' : group === 'open' ? 'growl' : 'unknown');
+  const sound = {
+    ...(baseSound || {}),
+    group, subtype,
+    subtypeLabel: parsed.sound_label || (SOUND_TYPES[subtype] ? SOUND_TYPES[subtype].label : 'AI 소리'),
+    aiLabel: parsed.sound_label || 'AI가 들은 소리',
+    confidence: null,
+  };
+  const reasoning = (Array.isArray(parsed.reasoning) ? parsed.reasoning : []).filter(Boolean).map(t => ({ icon: '✨', title: 'AI 관찰', text: String(t) }));
+  if (!reasoning.length) reasoning.push({ icon: '✨', title: 'AI 관찰', text: 'AI가 미디어와 단서를 함께 살펴 추정했어요.' });
+  reasoning.push({ icon: '📍', title: '입력한 단서', text: `${zoneById(base.zone).label} · ${postureSummary(base.postures || [])} · ${base.timeBucket.label}` });
+  const cautions = (Array.isArray(parsed.caution) ? parsed.caution : []).filter(Boolean).map(String);
+  return {
+    source: 'gemini', sourceLabel: 'Gemini AI 정밀 분석',
+    top1, top2, sound, reasoning, cautions,
+  };
+}
+
+async function runGemini(res) {
+  if (!geminiKey) { toast('아래 고양이 사전 탭에서 Gemini API 키를 먼저 저장해 주세요.'); return; }
+  if (!res.pending || !res.pending.file) { toast('Gemini 정밀 분석은 올린 영상·사진·소리 파일에서만 쓸 수 있어요.'); return; }
+  if (res.pending.file.size > MAX_GEMINI_BYTES) { toast('파일이 12MB보다 커요. 짧게 잘라 올리면 AI 정밀 분석을 할 수 있어요.'); return; }
+  if (res.aiLoading) return;
+  res.aiLoading = true; res.aiError = null;
+  renderResult(res);
+  try {
+    const parsed = await callGemini(res.pending.file, { zone: res.analysis.zone, postures: res.analysis.postures || [] });
+    res.ai = buildAiResult(res, parsed);
+    toast('✨ Gemini AI 정밀 분석 결과를 불러왔어요');
+  } catch (err) {
+    res.aiError = String((err && err.message) || err);
+    toast('AI 정밀 분석에 실패했어요. 기본 분석 결과는 그대로예요.');
+  } finally {
+    res.aiLoading = false;
+    renderResult(res);
+    if (currentResult === res && !$('#resultSheet').hidden) { try { $('#resultBody').scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {} }
+  }
+}
+
+/* =========================================================================
+ * 탭 2 — 장시간 관찰
+ * ========================================================================= */
+const WATCH_SENS = {
+  low:    { mic: -24, motion: 2.2, label: '낮음' },
+  normal: { mic: -32, motion: 1.4, label: '보통' },
+  high:   { mic: -40, motion: 0.8, label: '높음' },
+};
+let watchSens = 'normal';
+let watchZone = 'auto';
+let watchEvents = [];
+let demoIdx = 0;
+
+let watch = {
+  running: false, audioOnly: false, stream: null, audioCtx: null, analyser: null, source: null,
+  timer: null, sampleRate: 44100, rolling: [], rollingLen: 0, maxSamples: 44100 * 2.5,
+  motionPrev: null, motionCanvas: null, motionCtx: null,
+  triggerStreak: 0, lastTrigger: 0, startTs: 0, pendingRec: null,
+  recorder: null, recMime: '', recTimer: null,
+  micDb: -90, motionPct: 0,
+};
+
+function renderWatchZoneChips() {
+  const box = $('#watchZoneChips');
+  if (!box) return;
+  const items = [{ id: 'auto', emoji: '✨', label: '자동' }, ...ZONES.map(z => ({ id: z.id, emoji: z.emoji, label: z.label }))];
+  box.innerHTML = items.map(z => `<button type="button" class="chip ${watchZone === z.id ? 'selected' : ''}" data-watch-zone="${z.id}">${z.emoji} ${esc(z.label)}</button>`).join('');
+  updateZonePill();
+}
+function updateZonePill() {
+  const pill = $('#zonePill');
+  if (!pill) return;
+  if (watchZone === 'auto') pill.textContent = '📍 구역 자동';
+  else { const z = zoneById(watchZone); pill.textContent = `${z.emoji} ${z.label}`; }
+}
+
+function featuresSummary(f) {
+  if (!f) return '';
+  const parts = [];
+  if (f.duration) parts.push(`${f.duration.toFixed(2)}초`);
+  if (f.pitchMedian) parts.push(`${Math.round(f.pitchMedian)}Hz`);
+  if (f.harmonicity != null) parts.push(`울림 ${Math.round(f.harmonicity * 100)}%`);
+  return parts.join(' · ');
+}
+
+function renderWatchTimeline() {
+  const box = $('#watchTimeline');
+  if (!box) return;
+  $('#watchCount').textContent = String(watchEvents.length);
+  if (!watchEvents.length) {
+    box.innerHTML = `<div class="timeline-empty"><b>아직 감지된 순간이 없어요</b>관찰을 시작하거나 ‘✨ 데모 이벤트 추가’를 눌러<br>타임라인에 소리·움직임 순간을 쌓아 보세요.</div>`;
+    return;
+  }
+  box.innerHTML = watchEvents.map(ev => {
+    const analysis = ev.analysis;
+    const z = ev.zoneAuto ? { emoji: '✨', label: '구역 자동' } : zoneById(ev.zone);
+    const sndLabel = ev.sound && ev.sound.subtype !== 'unknown' ? (ev.sound.subtypeLabel || soundLabelOf(ev.sound.subtype)) : '소리 약함';
+    const sndEmoji = ev.sound && ev.sound.group !== 'unknown' ? ((SOUND_TYPES[ev.sound.subtype] && SOUND_TYPES[ev.sound.subtype].emoji) || '🐾') : '🐾';
+    const tags = [];
+    if (ev.isDemo) tags.push('<span class="tag demo">데모</span>');
+    if (ev.saved) tags.push('<span class="tag saved">사전 저장됨</span>');
+    if (ev.verified === true) tags.push('<span class="tag saved">✓ 맞아요</span>');
+    const subParts = [];
+    if (ev.sound && ev.sound.features) subParts.push(featuresSummary(ev.sound.features));
+    if (ev.sound && ev.sound.source === 'sample') subParts.push('샘플 특징');
+    if (!subParts.length) subParts.push('움직임·소리 감지');
+    const thumb = ev.thumb ? `<img src="${ev.thumb}" alt="">` : sndEmoji;
+    return `
+      <div class="tl-item" data-event-id="${esc(ev.id)}">
+        <div class="tl-thumb">${thumb}</div>
+        <div class="tl-body">
+          <div class="tl-top">
+            <span class="tl-time">${fmtTime(ev.ts)}</span>
+            <span>${z.emoji} ${esc(z.label)}</span>
+            ${tags.join('')}
+          </div>
+          <div class="tl-title">${sndEmoji} ${esc(sndLabel)} → ${analysis.top1.emoji} ${esc(analysis.top1.short)} <span style="color:var(--sage-dark)">${analysis.top1.prob}%</span></div>
+          <div class="tl-sub">${esc(subParts.join(' · '))}</div>
+          <div class="tl-actions">
+            <button type="button" class="ghost-btn" data-ev-act="open">결과 보기</button>
+            ${ev.saved ? '' : '<button type="button" class="ghost-btn" data-ev-act="save">📖 사전에 저장</button>'}
+            <button type="button" class="ghost-btn danger" data-ev-act="del">삭제</button>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function drawWatchPlaceholder(emoji, sub = '🐾') {
+  try {
+    const c = document.createElement('canvas');
+    c.width = 320; c.height = 240;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 320, 240);
+    g.addColorStop(0, '#3E6B5C'); g.addColorStop(1, '#F2A65A');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 320, 240);
+    ctx.font = '110px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(emoji || sub, 160, 112);
+    ctx.font = 'bold 22px sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillText('내말을 들어줘', 160, 208);
+    return c.toDataURL('image/jpeg', 0.78);
+  } catch (_) { return null; }
+}
+
+function sampleForSubtype(subtype) {
+  return SAMPLE_CASES.find(c => c.expectSubtype === subtype) || SAMPLE_CASES[0];
+}
+
+function addDemoEvent() {
+  const sample = SAMPLE_CASES[demoIdx % SAMPLE_CASES.length];
+  demoIdx += 1;
+  const ts = Date.now();
+  const zone = watchZone === 'auto' ? sample.zone : watchZone;
+  const sound = soundFromSample(sample);
+  const postures = sample.postures;
+  const analysis = inferIntent({ zone, postures, sound, dict: state.dict, date: new Date(ts) });
+  analysis.zone = zone; analysis.postures = postures;
+  const thumb = drawWatchPlaceholder(sample.emoji);
+  const ev = {
+    id: uid('d'), ts, zone, zoneAuto: watchZone === 'auto', isDemo: true,
+    features: sample.features, sound, analysis, postures, thumb,
+    saved: false, historyId: null, verified: null, feedback: null, ai: null, hasAudio: false,
+  };
+  watchEvents.unshift(ev);
+  idbPut(ev.id, { thumb, audio: null });
+  renderWatchTimeline();
+  toast(`✨ 데모 이벤트: ${sample.name}`);
+  try { $('#watchTimeline').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {}
+}
+
+function openWatchEvent(eventId) {
+  const ev = watchEvents.find(e => e.id === eventId);
+  if (!ev) return;
+  // 최신 사전 반영을 위해 다시 추정
+  const sound = ev.sound;
+  const base = inferIntent({ zone: ev.zone, postures: ev.postures || [], sound, dict: state.dict, date: new Date(ev.ts) });
+  base.zone = ev.zone; base.postures = ev.postures || [];
+  ev.analysis = base;
+  currentResult = {
+    mode: 'watch', analysis: base, sound, pending: null, event: ev,
+    historyId: ev.historyId, feedback: ev.feedback || null, ai: ev.ai || null,
+    aiLoading: false, aiError: null, ts: ev.ts,
+  };
+  renderResult(currentResult);
+  openSheet('resultSheet');
+}
+
+function saveWatchEvent(eventId) {
+  const ev = watchEvents.find(e => e.id === eventId);
+  if (!ev) return;
+  if (ev.saved) { toast('이미 사전에 저장했어요'); return; }
+  const base = ev.analysis;
+  savePatternWithoutFeedback(state.dict, { zone: ev.zone, subtype: ev.sound?.subtype || 'unknown', postures: ev.postures || [], intentId: base.top1.id });
+  ensureHistoryItem({ mode: 'watch', analysis: base, sound: ev.sound, event: ev, ai: ev.ai });
+  renderDict(); renderHistory(); renderStats(); saveState();
+  renderWatchTimeline();
+  toast('📖 사전에 저장했어요');
+}
+
+function deleteWatchEvent(eventId) {
+  const ev = watchEvents.find(e => e.id === eventId);
+  if (!ev) return;
+  watchEvents = watchEvents.filter(e => e.id !== eventId);
+  if (!ev.saved) idbDel(ev.id);
+  renderWatchTimeline();
+  toast('이벤트를 지웠어요');
+  if (currentResult && currentResult.event && currentResult.event.id === eventId && !$('#resultSheet').hidden) closeSheet('resultSheet');
+}
+
+/* --- 관찰 엔진 --- */
+async function startWatch() {
+  const btn = $('#btnWatchToggle');
+  if (watch.running) { stopWatch(); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setWatchHint('이 브라우저에서는 카메라·마이크를 쓸 수 없어요. ‘✨ 데모 이벤트 추가’로 흐름을 체험해 보세요.');
+    return;
+  }
+  btn.disabled = true; btn.textContent = '준비 중…';
+  let stream = null, audioOnly = false;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } },
+    });
+  } catch (e1) {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioOnly = true;
+    } catch (e2) {
+      btn.disabled = false; btn.textContent = '📷 관찰 시작';
+      setWatchHint('카메라·마이크 권한이 없어 실제 관찰을 시작할 수 없어요. 권한을 허용하거나 ‘✨ 데모 이벤트 추가’로 체험해 보세요.');
+      toast('카메라·마이크 권한이 필요해요');
+      return;
+    }
+  }
+  try {
+    watch.audioOnly = audioOnly;
+    watch.stream = stream;
+    const hasVideo = !audioOnly && stream.getVideoTracks().length > 0;
+    const video = $('#watchVideo');
+    video.srcObject = stream;
+    if (hasVideo) { video.play().catch(() => {}); $('#videoWrap').classList.add('has-video'); }
+    else {
+      $('#videoWrap').classList.remove('has-video');
+      $('#videoPlaceholder').innerHTML = `<div class="placeholder-icon">🎤</div><b>마이크로 소리만 관찰 중</b><span>카메라 없이 소리·맥동만 감지해요</span>`;
+    }
+    $('#liveBadge').hidden = false;
+    $('#videoPlaceholder').style.opacity = hasVideo ? '0' : '1';
+
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    watch.audioCtx = new Ctx();
+    if (watch.audioCtx.state === 'suspended') { try { await watch.audioCtx.resume(); } catch (_) {} }
+    watch.sampleRate = watch.audioCtx.sampleRate;
+    watch.source = watch.audioCtx.createMediaStreamSource(stream);
+    watch.analyser = watch.audioCtx.createAnalyser();
+    watch.analyser.fftSize = 2048;
+    watch.analyser.smoothingTimeConstant = 0.4;
+    watch.source.connect(watch.analyser);
+    watch.rolling = []; watch.rollingLen = 0;
+    watch.maxSamples = Math.floor(watch.sampleRate * 2.5);
+    watch.motionPrev = null;
+    watch.motionCanvas = document.createElement('canvas');
+    watch.motionCanvas.width = 64; watch.motionCanvas.height = 48;
+    watch.motionCtx = watch.motionCanvas.getContext('2d', { willReadFrequently: true });
+    watch.triggerStreak = 0; watch.lastTrigger = 0; watch.startTs = Date.now();
+    watch.micDb = -90; watch.motionPct = 0;
+
+    // 짧은 오디오 조각 녹음 준비 (가능한 경우)
+    watch.recorder = null; watch.recMime = ''; watch.pendingRec = null;
+    if (typeof MediaRecorder !== 'undefined') {
+      try {
+        const audioStream = new MediaStream(stream.getAudioTracks());
+        const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+        let mime = '';
+        for (const m of candidates) if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) { mime = m; break; }
+        const recorder = new MediaRecorder(audioStream, mime ? { mimeType: mime } : undefined);
+        watch.recMime = recorder.mimeType || mime || 'audio/webm';
+        recorder.ondataavailable = (e) => {
+          if (!e.data || !e.data.size) return;
+          const pr = watch.pendingRec;
+          if (!pr) return;
+          pr.chunks.push(e.data);
+          pr.left -= 1;
+          if (pr.left <= 0) finishPendingRec();
+        };
+        recorder.start(1000);
+        watch.recorder = recorder;
+      } catch (_) { watch.recorder = null; }
+    }
+
+    watch.running = true;
+    watch.timer = setInterval(tickWatch, 120);
+    btn.disabled = false; btn.textContent = '⏹ 관찰 멈추기';
+    setWatchHint(`관찰 중 · 민감도 ‘${WATCH_SENS[watchSens].label}’ · 소리나 움직임이 커진 순간을 10초에 한 번 기록해요. 화면을 켜 둔 채 두세요.`);
+    toast('📷 관찰을 시작했어요. 고양이 자리를 비춰 주세요');
+  } catch (err) {
+    btn.disabled = false; btn.textContent = '📷 관찰 시작';
+    stopWatch(true);
+    setWatchHint('관찰을 시작하지 못했어요. ‘✨ 데모 이벤트 추가’로 체험해 보세요.');
+  }
+}
+
+function setWatchHint(msg) { const el = $('#watchHint'); if (el) el.textContent = msg; }
+
+function finishPendingRec() {
+  const pr = watch.pendingRec;
+  watch.pendingRec = null;
+  if (!pr) return;
+  const ev = pr.event;
+  try {
+    if (pr.chunks.length) {
+      const blob = new Blob(pr.chunks, { type: watch.recMime || 'audio/webm' });
+      ev.audioBlob = blob;
+      ev.hasAudio = true;
+      idbPut(ev.id, { thumb: ev.thumb, audio: blob });
+      const hist = state.history.find(h => h.id === ev.id);
+      if (hist) { hist.hasAudio = true; saveState(); renderHistory(); }
+    }
+  } catch (_) {}
+}
+
+function stopWatch(silent = false) {
+  if (!watch.running && !watch.stream) return;
+  watch.running = false;
+  clearInterval(watch.timer); watch.timer = null;
+  try { if (watch.recorder && watch.recorder.state !== 'inactive') watch.recorder.stop(); } catch (_) {}
+  watch.recorder = null; watch.pendingRec = null;
+  if (watch.stream) { watch.stream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} }); }
+  if (watch.source) { try { watch.source.disconnect(); } catch (_) {} }
+  if (watch.audioCtx) { try { watch.audioCtx.close(); } catch (_) {} }
+  watch.stream = null; watch.source = null; watch.analyser = null; watch.audioCtx = null;
+  const video = $('#watchVideo');
+  video.srcObject = null;
+  $('#videoWrap').classList.remove('has-video');
+  $('#liveBadge').hidden = true;
+  if (!$('#videoPlaceholder').dataset.orig) {
+    $('#videoPlaceholder').dataset.orig = $('#videoPlaceholder').innerHTML;
+  }
+  $('#videoPlaceholder').innerHTML = `<div class="placeholder-icon">📷</div><b>휴대폰을 거치대에 세우고<br>고양이 자리를 비춰 주세요</b><span>소리나 움직임이 감지되면 자동으로 기록해요</span>`;
+  $('#videoPlaceholder').style.opacity = '1';
+  $('#micBar').style.width = '0%'; $('#motionBar').style.width = '0%';
+  $('#micVal').textContent = '-'; $('#motionVal').textContent = '-';
+  const btn = $('#btnWatchToggle');
+  if (btn) { btn.disabled = false; btn.textContent = '📷 관찰 시작'; }
+  if (!silent) { setWatchHint('관찰을 멈췄어요. 다시 시작하거나 ‘✨ 데모 이벤트 추가’로 체험해 볼 수 있어요.'); toast('관찰을 멈췄어요'); }
+}
+
+function pushRolling(buf) {
+  const copy = new Float32Array(buf.length);
+  copy.set(buf);
+  watch.rolling.push(copy);
+  watch.rollingLen += copy.length;
+  while (watch.rollingLen - watch.rolling[0].length >= watch.maxSamples && watch.rolling.length > 1) {
+    watch.rollingLen -= watch.rolling[0].length;
+    watch.rolling.shift();
+  }
+}
+function getRolling(seconds) {
+  const need = Math.floor(watch.sampleRate * seconds);
+  const out = [];
+  let total = 0;
+  for (let i = watch.rolling.length - 1; i >= 0 && total < need; i--) {
+    out.unshift(watch.rolling[i]);
+    total += watch.rolling[i].length;
+  }
+  const res = new Float32Array(total);
+  let off = 0;
+  for (const c of out) { res.set(c, off); off += c.length; }
+  return res;
+}
+
+function computeMotion(video) {
+  if (!video || !video.videoWidth || !watch.motionCtx) return 0;
+  const w = 64, h = 48;
+  try {
+    watch.motionCtx.drawImage(video, 0, 0, w, h);
+    const data = watch.motionCtx.getImageData(0, 0, w, h).data;
+    const gray = new Float32Array(w * h);
+    for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
+      gray[i] = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+    }
+    let pct = 0;
+    if (watch.motionPrev) {
+      let diff = 0;
+      for (let i = 0; i < gray.length; i++) diff += Math.abs(gray[i] - watch.motionPrev[i]);
+      pct = (diff / gray.length) / 255 * 100;
+    }
+    watch.motionPrev = gray;
+    return pct;
+  } catch (_) { return 0; }
+}
+
+function tickWatch() {
+  if (!watch.running) return;
+  const sens = WATCH_SENS[watchSens] || WATCH_SENS.normal;
+  // 1) 마이크
+  let micDb = -90;
+  if (watch.analyser) {
+    const buf = new Float32Array(watch.analyser.fftSize);
+    watch.analyser.getFloatTimeDomainData(buf);
+    let s = 0;
+    for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+    const rms = Math.sqrt(s / buf.length);
+    micDb = Math.max(-90, 20 * Math.log10(rms + 1e-9));
+    pushRolling(buf);
+  }
+  watch.micDb = micDb;
+  const micPct = clamp((micDb + 70) / 70 * 100, 0, 100);
+  $('#micBar').style.width = `${micPct.toFixed(0)}%`;
+  $('#micVal').textContent = `${Math.round(micDb)}dB`;
+
+  // 2) 움직임
+  let motionPct = 0;
+  if (!watch.audioOnly) motionPct = computeMotion($('#watchVideo'));
+  watch.motionPct = motionPct;
+  $('#motionBar').style.width = `${clamp(motionPct / 4 * 100, 0, 100).toFixed(0)}%`;
+  $('#motionVal').textContent = watch.audioOnly ? '소리만' : `${motionPct.toFixed(1)}%`;
+
+  // 3) 판정
+  const now = Date.now();
+  const micHit = micDb > sens.mic;
+  const motionHit = !watch.audioOnly && motionPct > sens.motion;
+  if (micHit || motionHit) watch.triggerStreak += 1; else watch.triggerStreak = 0;
+  if (watch.triggerStreak >= 3 && now - watch.lastTrigger >= 10000 && now - watch.startTs >= 1500) {
+    watch.triggerStreak = 0;
+    watch.lastTrigger = now;
+    triggerWatchEvent({ micDb, motionPct, reason: micHit ? 'sound' : 'motion' });
+  }
+}
+
+function captureVideoThumb() {
+  const video = $('#watchVideo');
+  if (!video || !video.videoWidth) return null;
+  try {
+    const scale = Math.min(1, 320 / video.videoWidth);
+    const c = document.createElement('canvas');
+    c.width = Math.round(video.videoWidth * scale);
+    c.height = Math.round(video.videoHeight * scale);
+    c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.72);
+  } catch (_) { return null; }
+}
+
+function triggerWatchEvent({ micDb, motionPct, reason }) {
+  const ts = Date.now();
+  const zone = watchZone === 'auto' ? 'other' : watchZone;
+  const rolling = getRolling(1.4);
+  let sound = null;
+  try {
+    const res = analyzeRealtimeWindow(rolling, watch.sampleRate);
+    if (res && res.ok) sound = { ...res, features: res.features, source: 'audio' };
+  } catch (_) { sound = null; }
+  const analysis = inferIntent({ zone, postures: [], sound, dict: state.dict, date: new Date(ts) });
+  analysis.zone = zone; analysis.postures = [];
+  let thumb = captureVideoThumb();
+  if (!thumb) thumb = drawWatchPlaceholder(sound && sound.subtype !== 'unknown' ? (SOUND_TYPES[sound.subtype].emoji || '🐾') : '🐾');
+  const ev = {
+    id: uid('w'), ts, zone, zoneAuto: watchZone === 'auto', isDemo: false,
+    features: sound ? sound.features : null, sound, analysis, postures: [],
+    thumb, saved: false, historyId: null, verified: null, feedback: null, ai: null, hasAudio: false,
+    trigger: { micDb: Math.round(micDb), motionPct: Number(motionPct.toFixed(2)), reason },
+  };
+  watchEvents.unshift(ev);
+  idbPut(ev.id, { thumb, audio: null });
+  if (watchEvents.length > 40) {
+    const old = watchEvents.pop();
+    if (old && !old.saved) idbDel(old.id);
+  }
+  renderWatchTimeline();
+  toast(`🔔 ${reason === 'sound' ? '소리' : '움직임'} 감지! 타임라인에 기록했어요 (10초 뒤 다시 감지)`);
+
+  // 짧은 소리 조각 녹음 (레코더가 있을 때)
+  if (watch.recorder && watch.recorder.state === 'recording') {
+    watch.pendingRec = { event: ev, chunks: [], left: 3 };
+    setTimeout(() => { if (watch.pendingRec && watch.pendingRec.event === ev) finishPendingRec(); }, 4200);
+  }
+}
+
+/* =========================================================================
+ * 탭 3 — 고양이 사전 설정 / 내보내기 / 초기화
+ * ========================================================================= */
+function openProfileSheet() {
+  const p = state.profile;
+  $('#editName').value = p.name === '우리 고양이' ? '' : (p.name || '');
+  $('#editName').placeholder = '예: 초코, 나비';
+  $('#editAge').value = p.age || '';
+  $('#editNote').value = p.note || '';
+  editColor = p.color || 'sage';
+  editEmoji = p.emoji || '🐱';
+  highlightProfilePickers();
+  openSheet('profileSheet');
+}
+let editColor = 'sage', editEmoji = '🐱';
+function highlightProfilePickers() {
+  $$('#colorSwatches .swatch').forEach(b => b.classList.toggle('selected', b.dataset.color === editColor));
+  $$('#emojiPicker button').forEach(b => b.classList.toggle('selected', b.dataset.emoji === editEmoji));
+}
+
+function exportJSON() {
+  const data = {
+    app: '내말을 들어줘', version: 1, exportedAt: new Date().toISOString(),
+    profile: state.profile,
+    dictionary: state.dict,
+    history: state.history,
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const d = new Date();
+  a.href = url;
+  a.download = `naemal-deureojwo-${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+  toast('JSON 파일로 내보냈어요');
+}
+
+function clearAllData() {
+  state.dict = {};
+  state.history = [];
+  watchEvents = [];
+  idbClear();
+  saveState();
+  closeAllSheets();
+  renderAll();
+  renderWatchTimeline();
+  toast('모든 사전과 기록을 지웠어요');
+}
+
+/* =========================================================================
+ * 이벤트 바인딩 & 초기화
+ * ========================================================================= */
+function bindEvents() {
+  // 탭
+  $$('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+  $('#headerCatChip').addEventListener('click', () => switchTab('dict'));
+  $('#sheetBackdrop').addEventListener('click', () => {
+    if (!$('#confirmSheet').hidden) closeSheet('confirmSheet');
+    else if (!$('#intentSheet').hidden) closeSheet('intentSheet');
+    else if (!$('#profileSheet').hidden) closeSheet('profileSheet');
+    else if (!$('#resultSheet').hidden) closeSheet('resultSheet');
+  });
+
+  // 탭1: 칩 위임
+  $('#zoneChips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-zone]');
+    if (!b) return;
+    const id = b.dataset.zone;
+    sel.zone = sel.zone === id ? null : id;
+    renderChips();
+  });
+  $('#postureChips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-posture]');
+    if (!b) return;
+    const id = b.dataset.posture;
+    if (sel.postures.has(id)) sel.postures.delete(id); else sel.postures.add(id);
+    renderChips();
+  });
+  $('#sampleChips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sample]');
+    if (b) selectSample(b.dataset.sample);
+  });
+  $('#btnPickFile').addEventListener('click', () => $('#fileInput').click());
+  $('#fileInput').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (f) handleFileSelected(f);
+  });
+  $('#btnClearMedia').addEventListener('click', () => {
+    clearPending(); sel.sampleId = null; renderChips(); renderMediaPreview();
+    toast('선택한 미디어를 지웠어요');
+  });
+  $('#btnRecordVideo').addEventListener('click', () => startRecording(true));
+  $('#btnRecordAudio').addEventListener('click', () => startRecording(false));
+  $('#btnStopRecord').addEventListener('click', stopRecording);
+  $('#btnAnalyze').addEventListener('click', runInstantAnalysis);
+
+  // 탭2
+  $('#btnWatchToggle').addEventListener('click', startWatch);
+  $('#btnDemoEvent').addEventListener('click', addDemoEvent);
+  $('#sensSeg').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sens]');
+    if (!b) return;
+    watchSens = b.dataset.sens;
+    $$('#sensSeg button').forEach(x => x.classList.toggle('active', x === b));
+    if (watch.running) setWatchHint(`관찰 중 · 민감도 ‘${WATCH_SENS[watchSens].label}’ · 소리나 움직임이 커진 순간을 10초에 한 번 기록해요. 화면을 켜 둔 채 두세요.`);
+  });
+  $('#watchZoneChips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-watch-zone]');
+    if (!b) return;
+    watchZone = b.dataset.watchZone;
+    renderWatchZoneChips();
+  });
+  $('#watchTimeline').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-ev-act]');
+    if (!btn) return;
+    const item = btn.closest('[data-event-id]');
+    if (!item) return;
+    const id = item.dataset.eventId;
+    if (btn.dataset.evAct === 'open') openWatchEvent(id);
+    else if (btn.dataset.evAct === 'save') saveWatchEvent(id);
+    else if (btn.dataset.evAct === 'del') deleteWatchEvent(id);
+  });
+
+  // 탭3
+  $('#btnEditProfile').addEventListener('click', openProfileSheet);
+  $('#profileClose').addEventListener('click', () => closeSheet('profileSheet'));
+  $('#colorSwatches').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-color]');
+    if (!b) return;
+    editColor = b.dataset.color; highlightProfilePickers();
+  });
+  $('#emojiPicker').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-emoji]');
+    if (!b) return;
+    editEmoji = b.dataset.emoji; highlightProfilePickers();
+  });
+  $('#btnSaveProfile').addEventListener('click', () => {
+    state.profile.name = ($('#editName').value || '').trim() || '우리 고양이';
+    state.profile.age = ($('#editAge').value || '').trim();
+    state.profile.note = ($('#editNote').value || '').trim();
+    state.profile.color = editColor;
+    state.profile.emoji = editEmoji;
+    saveState();
+    renderProfile();
+    closeSheet('profileSheet');
+    toast('프로필을 저장했어요');
+  });
+  $('#dictList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-del-dict]');
+    if (!b) return;
+    delete state.dict[b.dataset.delDict];
+    saveState(); renderDict(); renderStats();
+    toast('패턴을 지웠어요');
+  });
+  $('#historyList').addEventListener('click', async (e) => {
+    const play = e.target.closest('[data-play]');
+    if (play) { await playSavedAudio(play.dataset.play); return; }
+    const del = e.target.closest('[data-del-history]');
+    if (del) {
+      const id = del.dataset.delHistory;
+      state.history = state.history.filter(h => h.id !== id);
+      idbDel(id);
+      const ev = watchEvents.find(x => x.id === id);
+      if (ev) { ev.saved = false; ev.historyId = null; }
+      saveState(); renderAll(); if (watchEvents.length) renderWatchTimeline();
+      toast('기록을 지웠어요');
+    }
+  });
+  $('#btnExport').addEventListener('click', exportJSON);
+  $('#btnClearAll').addEventListener('click', () => {
+    askConfirm({
+      title: '모든 기록과 사전을 지울까요?',
+      text: '우리 고양이 사전, 관찰 기록, 저장된 사진·소리가 이 기기에서 모두 사라져요. 프로필과 AI 키는 그대로 남아요.',
+      okLabel: '전체 지우기',
+      onOk: clearAllData,
+    });
+  });
+  $('#confirmCancel').addEventListener('click', () => { confirmCallback = null; closeSheet('confirmSheet'); });
+  $('#confirmOk').addEventListener('click', () => {
+    const cb = confirmCallback; confirmCallback = null;
+    closeSheet('confirmSheet');
+    if (cb) cb();
+  });
+
+  // Gemini 키
+  $('#btnSaveGemini').addEventListener('click', () => {
+    const v = ($('#geminiKeyInput').value || '').trim();
+    if (!v) { toast('Gemini API 키를 입력해 주세요'); return; }
+    geminiKey = v;
+    try { localStorage.setItem(GEMINI_LS, v); } catch (_) {}
+    $('#geminiKeyInput').value = '';
+    updateGeminiUI();
+    toast('AI 키를 이 브라우저에 저장했어요');
+  });
+  $('#btnRemoveGemini').addEventListener('click', () => {
+    geminiKey = '';
+    try { localStorage.removeItem(GEMINI_LS); } catch (_) {}
+    updateGeminiUI();
+    toast('AI 키를 삭제했어요');
+  });
+  // 사전 탭으로 돌아올 때 AI 키 입력값이 localStorage 에 남는 일 방지(이미 저장 후 비움)
+}
+
+async function playSavedAudio(id) {
+  const media = await idbGet(id);
+  if (!media || !media.audio) { toast('이 기록에는 저장된 소리가 없어요'); return; }
+  try {
+    const url = URL.createObjectURL(media.audio);
+    const audio = new Audio(url);
+    audio.onended = () => URL.revokeObjectURL(url);
+    await audio.play();
+    toast('▶ 저장된 소리를 재생해요');
+  } catch (_) {
+    toast('소리를 재생할 수 없어요');
+  }
+}
+
+/* ------------------------------ 시작 ------------------------------ */
+function init() {
+  loadState();
+  bindEvents();
+  bindResultSheet();
+  renderProfile();
+  renderChips();
+  renderMediaPreview();
+  renderWatchZoneChips();
+  renderWatchTimeline();
+  renderAll();
+  updateGeminiUI();
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
