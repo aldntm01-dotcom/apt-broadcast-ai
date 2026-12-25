@@ -705,6 +705,53 @@ img, video { max-width: 100%; }
 .detail-body { padding: 0 12px 12px; border-top: 1px solid var(--line); }
 .detail-body .reason-list { margin-top: 10px; }
 .detail-body .result-section-title { margin-top: 12px; }
+.detail-body .detail-block:first-child .result-section-title { margin-top: 10px; }
+.detail-summary .detail-title { font-weight: 800; }
+.detail-qa {
+  padding: 9px 12px; border-radius: 12px; background: var(--cream-deep); border: 1px solid var(--line);
+  font-size: 12.5px; font-weight: 700; color: var(--ink-soft); line-height: 1.5; word-break: break-word;
+}
+.group-strip.compact { padding: 8px 10px; border-radius: 14px; gap: 8px; }
+.group-strip.compact .g-emoji { font-size: 20px; }
+.group-strip.compact b { font-size: 12.5px; }
+.group-strip.compact span { font-size: 11px; }
+#topSoundStrip { margin-top: 8px; }
+
+/* 결과 시트 v4 — (1) 질문 결과 → (2) 이렇게 해 주세요 → (3) 근거 보기 → (4) 맞아요/다른 뜻 */
+.source-badge.compact { font-size: 10.5px; padding: 3px 8px; }
+.result-top { margin-bottom: 8px; }
+.result-date { white-space: nowrap; }
+.qa-echo.compact {
+  margin: 0 0 8px; padding: 6px 11px; font-size: 11.8px; font-weight: 700; line-height: 1.4;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.result-answer .intent-card.top1 { margin-top: 0; }
+.intent-card.top1 .intent-text b { font-size: 18px; }
+.action-card {
+  margin-top: 12px; border-radius: 18px; padding: 12px 14px 13px;
+  background: linear-gradient(160deg, #FFF9EE 0%, #FFF1DC 100%);
+  border: 1.5px solid #F2C98F; box-shadow: var(--shadow-soft);
+}
+.action-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.action-eyebrow { font-size: 12.5px; font-weight: 800; color: #9A5A10; letter-spacing: 0.01em; white-space: nowrap; }
+.action-for {
+  font-size: 10.5px; font-weight: 700; color: #9A5A10; background: rgba(255, 255, 255, 0.72);
+  border: 1px solid #F0D3A6; border-radius: 999px; padding: 2px 8px; white-space: nowrap;
+  max-width: 58%; overflow: hidden; text-overflow: ellipsis;
+}
+.action-title { margin-top: 6px; font-size: 16px; font-weight: 800; color: #5A3A10; line-height: 1.35; }
+.action-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.action-list li { position: relative; padding-left: 17px; font-size: 12.8px; line-height: 1.5; color: #5F4A28; }
+.action-list li::before { content: '✔'; position: absolute; left: 0; top: 0; font-size: 11px; font-weight: 800; color: #D98B2B; }
+.action-card + .caution-box { margin-top: 8px; }
+
+/* 시트가 열려 있으면 토스트는 화면 위쪽(배경 영역)으로 — 근거 보기 버튼·시트 내용을 가리지 않게 */
+body.sheet-open .toast {
+  top: calc(12px + var(--safe-top));
+  bottom: auto;
+  animation: toastInTop 0.2s ease;
+}
+@keyframes toastInTop { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 /* ------------------------------------------------------------------
  * 탭 1 맨 위 — AI 텍스트 질문 바 (입력 + 질문 버튼 한 줄)

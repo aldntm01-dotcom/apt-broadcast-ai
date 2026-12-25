@@ -183,20 +183,26 @@ function switchTab(tab) {
   if (tab === 'watch') renderWatchTimeline();
 }
 
+const SHEET_IDS = ['resultSheet', 'intentSheet', 'profileSheet', 'confirmSheet'];
+function syncSheetOpenState() {
+  // 시트가 열려 있으면 토스트를 화면 위쪽으로 옮겨 결과 시트 내용(근거 보기 버튼 등)을 가리지 않게 한다
+  const anyOpen = SHEET_IDS.some(sid => { const el = document.getElementById(sid); return el && !el.hidden; });
+  document.body.classList.toggle('sheet-open', anyOpen);
+  $('#sheetBackdrop').hidden = !anyOpen;
+}
 function openSheet(id) {
-  $('#sheetBackdrop').hidden = false;
   const el = document.getElementById(id);
   if (el) el.hidden = false;
+  syncSheetOpenState();
 }
 function closeSheet(id) {
   const el = document.getElementById(id);
   if (el) el.hidden = true;
-  const anyOpen = ['resultSheet', 'intentSheet', 'profileSheet', 'confirmSheet'].some(sid => !document.getElementById(sid).hidden);
-  if (!anyOpen) $('#sheetBackdrop').hidden = true;
+  syncSheetOpenState();
 }
 function closeAllSheets() {
-  ['resultSheet', 'intentSheet', 'profileSheet', 'confirmSheet'].forEach(id => { document.getElementById(id).hidden = true; });
-  $('#sheetBackdrop').hidden = true;
+  SHEET_IDS.forEach(id => { document.getElementById(id).hidden = true; });
+  syncSheetOpenState();
 }
 
 let confirmCallback = null;
@@ -766,6 +772,72 @@ function reasoningHtml(list) {
     </li>`).join('')}</ul>`;
 }
 
+/* 뜻(의도) 12종별 — '이렇게 해 주세요' 행동 안내 (제목 1줄 + 실천 2줄) */
+const INTENT_ACTIONS = {
+  food: {
+    title: '식사 시간과 급여량을 확인해 주세요',
+    steps: ['밥그릇이 비었는지, 마지막 식사가 언제였는지 살펴보세요.', '정해진 시간에 소량씩 나눠 주면 조르는 울음이 줄어요.'],
+  },
+  attention: {
+    title: '짧게 사냥놀이로 에너지를 풀어 주세요',
+    steps: ['낚싯대·공으로 5~10분 정도 함께 놀아 주세요.', '놀이 뒤 간식이나 쓰다듬기로 마무리해 주세요.'],
+  },
+  door: {
+    title: '문 앞 상황과 바깥 자극을 확인해 주세요',
+    steps: ['문을 열어 주거나, 원하는 쪽으로 드나들 수 있게 해 주세요.', '창밖의 다른 고양이나 소리가 원인인지 살펴보세요.'],
+  },
+  greeting: {
+    title: '먼저 눈인사하고 가볍게 마주쳐 주세요',
+    steps: ['천천히 눈을 깜빡이거나 고개를 살짝 숙여 답해 주세요.', '손등을 내밀어 냄새를 맡게 해 주세요.'],
+  },
+  content: {
+    title: '지금의 편안한 환경을 그대로 지켜 주세요',
+    steps: ['잠자는 자리와 좋아하는 담요는 건드리지 마세요.', '고양이가 먼저 다가올 때까지 조용히 기다려 주세요.'],
+  },
+  hunting: {
+    title: '사냥 놀이로 사냥 본능을 채워 주세요',
+    steps: ['창가에 앉아 새·벌레를 볼 자리를 만들어 주세요.', '깃털 장난감으로 짧게 사냥 놀이를 해 주세요.'],
+  },
+  anxious: {
+    title: '조용한 공간을 만들고 서서히 적응시켜 주세요',
+    steps: ['숨을 곳과 도망칠 길을 만들어 주세요.', '큰 소리·갑작스러운 접촉을 피하고 낮은 목소리로 말해 주세요.'],
+  },
+  defensive: {
+    title: '잠시 거리를 두고 안정을 기다려 주세요',
+    steps: ['눈을 똑바로 보거나 손을 뻗지 말고 천천히 물러나 주세요.', '하악·으르렁이 멈추고 몸이 풀릴 때까지 기다려 주세요.'],
+  },
+  pain: {
+    title: '몸을 억지로 만지지 말고 상태를 살펴보세요',
+    steps: ['절뚝임·숨는 모습·식사량 변화를 자세히 지켜봐 주세요.', '증상이 이어지면 수의사와 상담해 주세요.'],
+  },
+  lonely: {
+    title: '짧게라도 곁에서 시간을 보내 주세요',
+    steps: ['외출 전후로 놀이·쓰다듬기 시간을 만들어 주세요.', '혼자 있을 때를 위해 창가 자리나 장난감을 준비해 주세요.'],
+  },
+  litter: {
+    title: '화장실 청결과 위치를 확인해 주세요',
+    steps: ['모래를 바로 치우고, 조용하고 접근하기 쉬운 곳인지 살펴보세요.', '소변·대변 상태가 평소와 다르면 수의사와 상담해 주세요.'],
+  },
+  affection: {
+    title: '천천히 다가가 쓰다듬어 주세요',
+    steps: ['손끝으로 뺨·턱 아래를 부드럽게 쓸어 주세요.', '고양이가 먼저 떠나려 하면 그대로 놓아 주세요.'],
+  },
+};
+
+function actionCardHtml(intent) {
+  const a = intent && INTENT_ACTIONS[intent.id];
+  if (!a) return '';
+  return `
+    <div class="action-card" id="actionCard">
+      <div class="action-head">
+        <span class="action-eyebrow">💡 이렇게 해 주세요</span>
+        <span class="action-for">${intent.emoji || ''} ${esc(intent.short || intent.label || '')}</span>
+      </div>
+      <div class="action-title">${esc(a.title)}</div>
+      <ul class="action-list">${a.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
+    </div>`;
+}
+
 function intentCardHtml(intent, rank) {
   const isTop = rank === 1;
   return `
@@ -860,39 +932,62 @@ function renderResult(res) {
     ? `<div class="cloud-loading" id="cloudLoading"><span class="ai-loading"></span>${res.qa ? '☁️ 클라우드 AI가 질문을 읽고 고양이의 마음을 추정하는 중이에요…' : '☁️ 클라우드 AI가 사진·소리·단서를 함께 읽는 중이에요…'}</div>` : '';
   const cloudErrorHtml = res.cloudError
     ? `<div class="cloud-fallback" id="cloudFallback"><b>☁️ 클라우드 AI는 지금 연결이 어려워요</b>${esc(res.cloudError)}</div>` : '';
+
+  // (1) 질문 결과 — 최상단
+  const isTextOnly = res.qa && (group === 'unknown');
+  // 글 질문에서 '소리 없음·판별 불가' 띠는 위에 두지 않는다(근거 안으로). 소리가 실제로 읽힌 결과(영상·소리)만 위에 한 줄 요약
+  const topSoundHtml = (!res.qa && group !== 'unknown')
+    ? `<div class="group-strip compact ${group}" id="topSoundStrip">
+        <span class="g-emoji">${meta.emoji}</span>
+        <div><b>${esc(gInfo.label)} · ${esc(meta.subtypeLabel)}</b><span>${esc(stripSub || '')}</span></div>
+      </div>` : '';
+
+  // (3) 클릭하면 열리는 근거
+  const soundDetailHtml = `
+      <div class="detail-block" id="soundSummary">
+        <div class="result-section-title">🎧 소리·단서 요약</div>
+        <div class="group-strip compact ${group}">
+          <span class="g-emoji">${meta.emoji}</span>
+          <div><b>${esc(gInfo.label)} · ${esc(meta.subtypeLabel)}</b><span>${esc(stripSub || (isTextOnly ? '글 질문과 장소·자세, 우리 고양이 사전으로 추정했어요.' : ''))}</span></div>
+        </div>
+      </div>`;
   const visualCuesHtml = (isAi && Array.isArray(shown.visualCues) && shown.visualCues.length)
-    ? `<div class="result-section-title">📷 화면에서 본 단서</div><div class="visual-cues">${shown.visualCues.map(c => `<span class="cue-chip">${esc(c)}</span>`).join('')}</div>` : '';
+    ? `<div class="detail-block" id="visualCuesBlock"><div class="result-section-title">📷 화면에서 본 단서</div><div class="visual-cues">${shown.visualCues.map(c => `<span class="cue-chip">${esc(c)}</span>`).join('')}</div></div>` : '';
   const reasons = shown.reasoning || [];
+  const detailTitle = res.qa ? '🔎 질문에 대한 근거 보기' : '🔎 자세히 보기 · 분석 근거';
   const detailBoxHtml = `
     <details class="detail-box" id="detailBox"${res.detailOpen ? ' open' : ''}>
-      <summary class="detail-summary"><span>상세 근거 보기</span><span class="detail-count">근거 ${reasons.length}개</span></summary>
+      <summary class="detail-summary"><span class="detail-title">${detailTitle}</span><span class="detail-count">근거 ${reasons.length}개</span></summary>
       <div class="detail-body">
-        ${reasoningHtml(reasons)}
+        ${res.qa ? `<div class="detail-block" id="detailQaBlock"><div class="result-section-title">💬 적어 주신 질문</div><div class="detail-qa" id="detailQaEcho">${esc(res.qa.question)}</div></div>` : ''}
+        ${visualCuesHtml}
+        ${soundDetailHtml}
+        <div class="detail-block" id="reasonsBlock">
+          <div class="result-section-title">🧩 왜 이렇게 추정했나요</div>
+          ${reasoningHtml(reasons)}
+        </div>
       </div>
     </details>`;
 
+  // 화면 순서: (1) 질문 결과(Top1 → Top2) → (2) 이렇게 해 주세요 → (3) 근거 보기(접힘) → (4) 맞아요/다른 뜻 → 사전 저장·보기 버튼
   body.innerHTML = `
     <div class="result-top">
-      <span class="source-badge ${badgeClass}">${badgeLabel}</span>
+      <span class="source-badge compact ${badgeClass}">${badgeLabel}</span>
       <span class="result-date">${esc(dateText)}</span>
     </div>
-    ${res.qa ? `<div class="qa-echo" id="qaEcho">💬 ${esc(res.qa.question)}</div>` : ''}
+    ${res.qa ? `<div class="qa-echo compact" id="qaEcho" title="${esc(res.qa.question)}">💬 ${esc(res.qa.question)}</div>` : ''}
     ${cloudLoadingHtml}
-    <div class="group-strip ${group}">
-      <span class="g-emoji">${meta.emoji}</span>
-      <div>
-        <b>${esc(gInfo.label)} · ${esc(meta.subtypeLabel)}</b>
-        <span>${stripSub}</span>
-      </div>
+    ${topSoundHtml}
+    <div class="result-answer" id="resultAnswer">
+      ${intentCardHtml(shown.top1, 1)}
+      ${shown.top2 ? intentCardHtml(shown.top2, 2) : ''}
     </div>
-    ${intentCardHtml(shown.top1, 1)}
-    ${shown.top2 ? intentCardHtml(shown.top2, 2) : ''}
-    ${visualCuesHtml}
-    ${feedbackHtml}
+    ${actionCardHtml(shown.top1)}
+    ${cautions}
     ${cloudErrorHtml}
     ${aiErrorHtml}
-    ${cautions}
     ${detailBoxHtml}
+    ${feedbackHtml}
     <p class="disclaimer">${isAi ? (isCloudAi ? (res.qa ? '☁️ 클라우드 Gemini AI가 적어 주신 질문과 단서를 함께 읽어 추정한 결과예요. ' : '☁️ 클라우드 Gemini AI가 올린 미디어와 단서를 함께 읽어 추정한 결과예요. ') : 'Gemini AI가 올린 미디어와 단서를 함께 읽어 추정한 결과예요. ') : ''}이 해석은 확률 기반 참고이며 수의학적 진단이 아니에요. 건강이 걱정되면 수의사와 상담하세요.</p>
     ${actions.length ? `<div class="result-actions">${actions.join('')}</div>` : ''}
   `;
