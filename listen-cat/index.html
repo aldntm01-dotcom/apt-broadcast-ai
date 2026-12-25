@@ -40,6 +40,14 @@
     </button>
   </header>
 
+  <div class="cloud-strip" id="cloudBadge" data-state="checking" role="status" aria-live="polite">
+    <span class="cloud-dot" aria-hidden="true"></span>
+    <div class="cloud-strip-text">
+      <b id="cloudBadgeText">클라우드 AI 확인 중…</b>
+      <span id="cloudBadgeHint">클라우드 서버에 연결할 수 있는지 살펴보는 중이에요</span>
+    </div>
+  </div>
+
   <main class="main" id="main">
     <!-- ============ TAB 1: 즉시 분석 ============ -->
     <section class="tab-panel active" id="tab-analyze" data-tab="analyze" role="tabpanel" aria-label="즉시 분석">
@@ -160,7 +168,7 @@
         </div>
         <div id="watchTimeline" class="timeline"></div>
       </div>
-      <p class="footnote">장시간 관찰은 기기 화면이 켜져 있는 동안에만 동작해요. 영상과 소리는 기기 밖으로 나가지 않아요.</p>
+      <p class="footnote">장시간 관찰은 기기 화면이 켜져 있는 동안에만 동작하고, 관찰 중 영상과 소리는 기기 밖으로 나가지 않아요. 결과 화면에서 ‘☁️ 클라우드 AI 정밀 분석’을 누를 때만 그 순간의 소리·사진이 분석을 위해 서버로 전송돼요.</p>
     </section>
 
     <!-- ============ TAB 3: 고양이 사전 ============ -->
@@ -202,9 +210,10 @@
 
       <div class="card ai-card">
         <div class="card-head">
-          <h2>AI 정밀 분석 <span class="optional-tag">선택 사항</span></h2>
+          <h2>내 Gemini 키 직접 쓰기 <span class="optional-tag">선택 사항</span></h2>
         </div>
-        <p class="muted small">Gemini API 키를 넣으면 영상·사진·소리를 AI가 함께 읽어 더 자세히 해석해요. 키는 <b>이 브라우저에만</b> 저장되고, AI 분석을 누를 때만 Google로 전송돼요.</p>
+        <p class="muted small">보통은 <b>☁️ 클라우드 AI</b>가 결과 화면에서 자동으로 정밀 분석해 드려요. 이 카드는 내 Gemini API 키를 직접 넣어 쓰고 싶을 때만 쓰는 <b>선택</b> 설정이에요. 키는 <b>이 브라우저에만</b> 저장되고, ‘내 Gemini 키로 분석’을 누를 때만 Google로 전송돼요.</p>
+        <p class="hint" id="cloudKeyHint">클라우드 서버 상태를 확인하는 중이에요.</p>
         <div class="ai-key-row">
           <input id="geminiKeyInput" type="password" placeholder="여기에 Gemini API 키" autocomplete="off" spellcheck="false" aria-label="Gemini API 키">
           <button class="ghost-btn small" id="btnSaveGemini" type="button">저장</button>

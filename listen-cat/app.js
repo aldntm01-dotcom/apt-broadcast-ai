@@ -28,6 +28,15 @@ const GEMINI_MODEL = 'gemini-2.5-flash';
 const MAX_HISTORY = 60;
 const MAX_GEMINI_BYTES = 12 * 1024 * 1024;
 
+/* ☁️ 클라우드 AI (Worker 중계 — 사용자 API 키 불필요) */
+const CLOUD_WORKER_URL = 'https://daeshin-malhae-proxy.aldntm01-say.workers.dev';
+const CLOUD_HEALTH_TIMEOUT_MS = 6000;
+const CLOUD_ANALYZE_TIMEOUT_MS = 35000;
+const CLOUD_MAX_BYTES = 9 * 1024 * 1024; // base64 약 12MB — Worker 본문 한도(14MB) 안
+const CLOUD_MIME_ALIASES = { 'image/jpg': 'image/jpeg', 'audio/x-wav': 'audio/wav', 'audio/wave': 'audio/wav', 'audio/x-m4a': 'audio/mp4', 'audio/m4a': 'audio/mp4' };
+const CLOUD_MIME_ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'audio/wav', 'audio/mpeg', 'audio/mp4', 'audio/webm', 'audio/ogg', 'video/mp4', 'video/webm'];
+const CLOUD_SOUND_GROUP_MAP = { '입 다문 소리': 'closed', '입 연 소리': 'open', '열었다 닫는 소리': 'vowel', '소리 단서 없음': 'unknown' };
+
 const PROFILE_COLORS = { sage: '#E6F0EA', amber: '#FFEEDB', rose: '#FBE7EA', sky: '#E5F0F7', plum: '#F0E8F7' };
 
 /* ------------------------------ 상태 ------------------------------ */
@@ -37,6 +46,8 @@ let state = {
   history: [],
 };
 let geminiKey = '';
+/* cloud.status: checking → ready(catAnalyze true) | unavailable(배포 대기·오류) */
+let cloud = { status: 'checking', catAnalyze: false, error: null, checkedAt: 0 };
 
 function loadState() {
   try {
@@ -270,6 +281,7 @@ function renderHistory() {
     if (it.verified === true) badges.push('<span class="tag saved">✓ 맞아요</span>');
     if (it.verified === false && it.correctedTo) badges.push(`<span class="tag" style="background:#E7EDFF;color:#3D4E8C">✏️ ${esc(it.correctedTo.emoji || '')} ${esc(it.correctedTo.label || '')}(으)로 정정</span>`);
     if (it.source === 'gemini') badges.push('<span class="tag" style="background:#F0E8FF;color:#4A3B8C">✨ AI</span>');
+    if (it.source === 'cloud') badges.push('<span class="tag" style="background:#E3F1FB;color:#2F4E7A">☁️ AI</span>');
     return `
       <div class="history-item" data-history-id="${esc(it.id)}">
         <div class="hi-thumb" data-media-id="${esc(it.id)}">${soundEmoji}</div>
@@ -446,6 +458,8 @@ async function runInstantAnalysis() {
     renderResult(currentResult);
     openSheet('resultSheet');
     if (pending.kind === 'video' && soundError) toast('영상에서 소리를 읽지 못해 상황·자세로 추정했어요');
+    // 클라우드 AI가 준비돼 있으면 결과를 보여 준 직후 자동으로 정밀 분석을 이어서 돌린다 (샘플·데모 제외)
+    if (cloud.catAnalyze && pending.kind !== 'sample') runCloudAnalyze(currentResult);
   } catch (err) {
     toast('분석 중 문제가 생겼어요. 다시 시도해 주세요.');
   } finally {
@@ -625,20 +639,35 @@ function renderResult(res) {
       </div>`;
   }
 
+  const isCloudAi = isAi && res.ai.source === 'cloud';
+  const badgeClass = isAi ? (isCloudAi ? 'gemini cloud' : 'gemini') : 'base';
+  const badgeLabel = isAi ? (isCloudAi ? '☁️ 클라우드 Gemini AI 정밀 분석' : '✨ Gemini AI 정밀 분석') : '🧠 기본 행동학 + 내 고양이 사전';
   const canGemini = !isAi && !!geminiKey && !!(res.pending && res.pending.file) && res.pending.kind !== 'sample';
   const actions = [];
   if (!res.historyId) actions.push(`<button type="button" class="ghost-btn" data-act="save">📖 사전에 저장</button>`);
-  if (canGemini) actions.push(`<button type="button" class="ghost-btn ai-btn" data-act="gemini" ${res.aiLoading ? 'disabled' : ''}>${res.aiLoading ? '<span class="ai-loading"></span>AI 분석 중…' : '✨ Gemini 정밀 분석'}</button>`);
+  if (cloud.catAnalyze && !isAi) {
+    const cloudLabel = res.cloudLoading ? '<span class="ai-loading"></span>☁️ 클라우드 AI 분석 중…'
+      : (res.cloud ? '☁️ 클라우드 AI 결과 다시 보기' : (res.cloudError ? '☁️ 클라우드 AI 다시 시도' : '☁️ 클라우드 AI 정밀 분석'));
+    actions.push(`<button type="button" class="ghost-btn ai-btn cloud-btn" data-act="cloud" ${res.cloudLoading ? 'disabled' : ''}>${cloudLabel}</button>`);
+  }
+  if (canGemini) actions.push(`<button type="button" class="ghost-btn ai-btn" data-act="gemini" ${res.aiLoading ? 'disabled' : ''}>${res.aiLoading ? '<span class="ai-loading"></span>AI 분석 중…' : '✨ 내 Gemini 키로 분석'}</button>`);
   if (isAi) actions.push(`<button type="button" class="ghost-btn" data-act="base">🧠 기본 분석 결과로 보기</button>`);
 
   const cautions = (shown.cautions || []).map(c => `<div class="caution-box"><b>⚠️ 참고하세요</b>${esc(c)}</div>`).join('');
   const aiErrorHtml = res.aiError ? `<div class="caution-box" style="background:#FBEAE6;border-color:#EBC7BF;color:#8E3A2C"><b>⚠️ AI 분석에 실패했어요</b>${esc(res.aiError)}</div>` : '';
+  const cloudLoadingHtml = (res.cloudLoading && !isAi)
+    ? `<div class="cloud-loading" id="cloudLoading"><span class="ai-loading"></span>☁️ 클라우드 AI가 사진·소리·단서를 함께 읽는 중이에요…</div>` : '';
+  const cloudErrorHtml = res.cloudError
+    ? `<div class="cloud-fallback" id="cloudFallback"><b>☁️ 클라우드 AI는 지금 연결이 어려워요</b>${esc(res.cloudError)}</div>` : '';
+  const visualCuesHtml = (isAi && Array.isArray(shown.visualCues) && shown.visualCues.length)
+    ? `<div class="result-section-title">📷 화면에서 본 단서</div><div class="visual-cues">${shown.visualCues.map(c => `<span class="cue-chip">${esc(c)}</span>`).join('')}</div>` : '';
 
   body.innerHTML = `
     <div class="result-top">
-      <span class="source-badge ${isAi ? 'gemini' : 'base'}">${isAi ? '✨ Gemini AI 정밀 분석' : '🧠 기본 행동학 + 내 고양이 사전'}</span>
+      <span class="source-badge ${badgeClass}">${badgeLabel}</span>
       <span class="result-date">${esc(dateText)}</span>
     </div>
+    ${cloudLoadingHtml}
     <div class="group-strip ${group}">
       <span class="g-emoji">${meta.emoji}</span>
       <div>
@@ -648,11 +677,13 @@ function renderResult(res) {
     </div>
     ${intentCardHtml(shown.top1, 1)}
     ${shown.top2 ? intentCardHtml(shown.top2, 2) : ''}
+    ${visualCuesHtml}
     <div class="result-section-title">왜 이렇게 봤나요?</div>
     ${reasoningHtml(shown.reasoning)}
     ${cautions}
     ${aiErrorHtml}
-    <p class="disclaimer">${isAi ? 'Gemini AI가 올린 미디어와 단서를 함께 읽어 추정한 결과예요. ' : ''}이 해석은 확률 기반 참고이며 수의학적 진단이 아니에요. 건강이 걱정되면 수의사와 상담하세요.</p>
+    ${cloudErrorHtml}
+    <p class="disclaimer">${isAi ? (isCloudAi ? '☁️ 클라우드 Gemini AI가 올린 미디어와 단서를 함께 읽어 추정한 결과예요. ' : 'Gemini AI가 올린 미디어와 단서를 함께 읽어 추정한 결과예요. ') : ''}이 해석은 확률 기반 참고이며 수의학적 진단이 아니에요. 건강이 걱정되면 수의사와 상담하세요.</p>
     ${feedbackHtml}
     ${actions.length ? `<div class="result-actions">${actions.join('')}</div>` : ''}
   `;
@@ -674,7 +705,7 @@ function ensureHistoryItem(res) {
       id, ts: ev.ts, mode: 'watch', isDemo: !!ev.isDemo, zone: ev.zone, postures: ev.postures || [],
       subtype: meta.subtype, group: meta.group, soundLabel: meta.subtypeLabel,
       top: pickTop(shown.top1), second: shown.top2 ? pickTop(shown.top2) : null,
-      source: res.ai ? 'gemini' : 'base', verified: null, correctedTo: null,
+      source: res.ai ? (res.ai.source === 'cloud' ? 'cloud' : 'gemini') : 'base', verified: null, correctedTo: null,
       hasMedia: !!ev.thumb, hasAudio: !!(ev.audioBlob || ev.hasAudio),
     };
     state.history.unshift(item);
@@ -693,7 +724,7 @@ function ensureHistoryItem(res) {
     zone: base.zone || 'other', postures: base.postures || [],
     subtype: meta.subtype, group: meta.group, soundLabel: meta.subtypeLabel,
     top: pickTop(shown.top1), second: shown.top2 ? pickTop(shown.top2) : null,
-    source: res.ai ? 'gemini' : 'base', verified: null, correctedTo: null,
+    source: res.ai ? (res.ai.source === 'cloud' ? 'cloud' : 'gemini') : 'base', verified: null, correctedTo: null,
     hasMedia: !!(res.pending && res.pending.thumb), hasAudio: false,
   };
   res.historyId = id;
@@ -741,7 +772,7 @@ function handleFeedback(res, agree, chosenId) {
     item.verified = agree ? true : false;
     item.subtype = meta.subtype; item.group = meta.group; item.soundLabel = meta.subtypeLabel;
     item.top = pickTop(shown.top1);
-    item.source = res.ai ? 'gemini' : 'base';
+    item.source = res.ai ? (res.ai.source === 'cloud' ? 'cloud' : 'gemini') : 'base';
     if (!agree) {
       const ci = INTENTS[intentId];
       item.correctedTo = { id: intentId, emoji: ci.emoji, label: ci.short };
@@ -788,6 +819,11 @@ function bindResultSheet() {
     else if (act === 'correct') openIntentSheet(currentResult);
     else if (act === 'save') handleSaveOnly(currentResult);
     else if (act === 'gemini') runGemini(currentResult);
+    else if (act === 'cloud') {
+      const cur = currentResult;
+      if (cur.cloud && !cur.cloudError) { cur.ai = cur.cloud; cur.aiError = null; renderResult(cur); }
+      else runCloudAnalyze(cur);
+    }
     else if (act === 'base') { currentResult.ai = null; currentResult.aiError = null; renderResult(currentResult); }
   });
   $('#intentClose').addEventListener('click', () => closeSheet('intentSheet'));
@@ -807,7 +843,7 @@ function updateGeminiUI() {
   const removeBtn = $('#btnRemoveGemini');
   const input = $('#geminiKeyInput');
   if (geminiKey) {
-    status.textContent = '연결됨 — 분석 결과 화면에서 ‘✨ Gemini 정밀 분석’을 누를 수 있어요.';
+    status.textContent = '연결됨 — 분석 결과 화면에서 ‘✨ 내 Gemini 키로 분석’을 누를 수 있어요.';
     status.classList.add('ok');
     removeBtn.hidden = false;
     input.placeholder = '저장됨 — 바꾸려면 새 키를 입력';
@@ -914,6 +950,273 @@ async function runGemini(res) {
     toast('AI 정밀 분석에 실패했어요. 기본 분석 결과는 그대로예요.');
   } finally {
     res.aiLoading = false;
+    renderResult(res);
+    if (currentResult === res && !$('#resultSheet').hidden) { try { $('#resultBody').scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {} }
+  }
+}
+
+/* =========================================================================
+ * ☁️ 클라우드 AI 정밀 분석 — Worker 중계 (사용자 API 키 불필요)
+ *  - 기동 시 /api/health 를 조용히 확인해 capabilities.catAnalyze 를 본다
+ *  - 준비돼 있으면 결과 화면에서 자동(또는 한 번 누르기)으로 /api/cat-analyze 호출
+ *  - 서버 배포 전·오류·타임아웃이면 기기 기본 분석 결과를 그대로 보여 준다
+ * ========================================================================= */
+function cloudStatusLabel() {
+  if (cloud.status === 'checking') return '클라우드 AI 확인 중…';
+  if (cloud.catAnalyze) return '클라우드 AI 연결됨';
+  return '기기 기본 분석 (서버 배포 대기)';
+}
+
+function updateCloudUI() {
+  const el = $('#cloudBadge');
+  if (el) el.dataset.state = cloud.catAnalyze ? 'ready' : (cloud.status === 'checking' ? 'checking' : 'local');
+  const text = $('#cloudBadgeText');
+  if (text) text.textContent = cloudStatusLabel();
+  const hint = $('#cloudBadgeHint');
+  if (hint) {
+    hint.textContent = cloud.catAnalyze
+      ? '사진·소리·상황을 ☁️ 클라우드 AI가 함께 읽어 정밀 분석해 드려요 (키 입력 불필요)'
+      : (cloud.status === 'checking'
+        ? '클라우드 서버에 연결할 수 있는지 살펴보는 중이에요'
+        : '기기 안에서 행동학 + 우리 고양이 사전으로 먼저 분석해요');
+  }
+  const keyHint = $('#cloudKeyHint');
+  if (keyHint) {
+    keyHint.textContent = cloud.catAnalyze
+      ? '지금은 ☁️ 클라우드 AI가 자동으로 정밀 분석해 드려요. 아래 키 입력은 필요 없어요(선택).'
+      : '지금은 클라우드 AI 서버가 아직 준비 중이에요. 기기 기본 분석을 먼저 쓰고, 필요하면 아래 내 Gemini 키로 직접 분석할 수 있어요(선택).';
+  }
+}
+
+async function checkCloudHealth() {
+  cloud.status = 'checking';
+  updateCloudUI();
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, CLOUD_HEALTH_TIMEOUT_MS);
+  try {
+    const resp = await fetch(`${CLOUD_WORKER_URL}/api/health`, { method: 'GET', cache: 'no-store', signal: ctrl.signal });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const j = await resp.json();
+    cloud.catAnalyze = !!(j && j.ok && j.capabilities && j.capabilities.catAnalyze === true);
+    cloud.status = cloud.catAnalyze ? 'ready' : 'unavailable';
+    cloud.error = null;
+  } catch (err) {
+    cloud.catAnalyze = false;
+    cloud.status = 'unavailable';
+    cloud.error = String((err && err.message) || err);
+  } finally {
+    clearTimeout(timer);
+    cloud.checkedAt = Date.now();
+    updateCloudUI();
+    // 결과 시트가 열려 있는 중에 클라우드가 준비되면 버튼을 보여 주기 위해 다시 그린다
+    if (currentResult && cloud.catAnalyze && !$('#resultSheet').hidden) renderResult(currentResult);
+  }
+}
+
+function resolveCloudMime(rawType, fileName) {
+  let t = String(rawType || '').split(';')[0].trim().toLowerCase();
+  if (!t && fileName) {
+    const ext = (String(fileName).split('.').pop() || '').toLowerCase();
+    t = ({ jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', wav: 'audio/wav', mp3: 'audio/mpeg', m4a: 'audio/mp4', webm: 'audio/webm', ogg: 'audio/ogg' })[ext] || '';
+  }
+  t = CLOUD_MIME_ALIASES[t] || t;
+  return CLOUD_MIME_ALLOWED.includes(t) ? t : '';
+}
+
+/* 결과에 붙은 미디어 중 클라우드로 보낼 것 하나를 고른다 (없으면 null) */
+async function collectCloudMedia(res) {
+  if (res.mode === 'instant' && res.pending && res.pending.kind !== 'sample' && res.pending.file) {
+    const f = res.pending.file;
+    if (f.size > CLOUD_MAX_BYTES) return { skipped: 'too_large' };
+    const mime = resolveCloudMime(f.type, f.name || '');
+    if (!mime) return { skipped: 'unsupported' };
+    return { mimeType: mime, base64: arrayBufferToBase64(await f.arrayBuffer()) };
+  }
+  if (res.mode === 'watch' && res.event && !res.event.isDemo) {
+    const ev = res.event;
+    if (ev.audioBlob && ev.audioBlob.size && ev.audioBlob.size <= CLOUD_MAX_BYTES) {
+      const mime = resolveCloudMime(ev.audioBlob.type || 'audio/webm', '');
+      if (mime) return { mimeType: mime, base64: arrayBufferToBase64(await ev.audioBlob.arrayBuffer()) };
+    }
+    if (ev.thumb) {
+      const m = /^data:([a-z0-9.+\/-]+);base64,(.+)$/i.exec(ev.thumb);
+      if (m) {
+        const mime = resolveCloudMime(m[1], '');
+        if (mime) return { mimeType: mime, base64: m[2] };
+      }
+    }
+  }
+  return null;
+}
+
+function topDictionaryPatterns(max = 5) {
+  const rows = Object.values(state.dict || {}).map((e) => ({ e, conf: dictionaryConfidence(e), top: topIntentOfEntry(e) }))
+    .filter((x) => x.e && x.e.count && x.top)
+    .sort((a, b) => (b.e.count - a.e.count) || (b.conf - a.conf))
+    .slice(0, max);
+  return rows.map(({ e, conf, top }) => {
+    const intent = INTENTS[top.id];
+    return {
+      zone: (zoneById(e.zone) || {}).label || e.zone || '',
+      sound: soundLabelOf(e.subtype),
+      behaviors: (e.postures || []).map(postureLabel).join('·'),
+      intent: intent ? intent.short : top.id,
+      count: e.count || 0,
+      verified: e.verified || 0,
+      confidence: conf,
+    };
+  });
+}
+
+function buildCloudContext(res) {
+  const base = res.analysis;
+  const sound = res.sound || base.sound || null;
+  const z = zoneById(base.zone);
+  const parts = [];
+  if (sound) {
+    const g = sound.group || 'unknown';
+    const st = sound.subtype || 'unknown';
+    parts.push(`소리군 ${(SOUND_GROUPS[g] || SOUND_GROUPS.unknown).label}`);
+    parts.push(`소리 종류 ${sound.subtypeLabel || (SOUND_TYPES[st] && SOUND_TYPES[st].label) || '미상'}`);
+    if (sound.confidence) parts.push(`기기 판별 신뢰 ${sound.confidence}%`);
+    if (sound.source === 'sample') parts.push('샘플(가상) 소리');
+    const f = sound.features;
+    if (f) {
+      const fp = [];
+      if (f.duration) fp.push(`길이 ${Number(f.duration).toFixed(2)}초`);
+      if (f.pitchMedian) fp.push(`중앙 음높이 ${Math.round(f.pitchMedian)}Hz`);
+      if (f.pitchRangeSemis != null) fp.push(`음정 폭 ${Number(f.pitchRangeSemis).toFixed(1)}반음`);
+      if (f.harmonicity != null) fp.push(`조화성 ${Number(f.harmonicity).toFixed(2)}`);
+      if (f.syllableCount) fp.push(`음절 ${f.syllableCount}개`);
+      if (f.modRate) fp.push(`맥동 ${Math.round(f.modRate)}Hz`);
+      if (fp.length) parts.push('음향 특징: ' + fp.join(', '));
+    }
+    if (Array.isArray(sound.cues) && sound.cues.length) parts.push('음향 단서: ' + sound.cues.slice(0, 4).join(' / '));
+  } else if (res.soundError) {
+    parts.push('소리를 읽지 못해 음향 단서 없음');
+  } else if (res.pending && res.pending.kind === 'image') {
+    parts.push('사진만 있어 소리 단서 없음');
+  } else {
+    parts.push('소리 단서 없음');
+  }
+  if (res.mode === 'watch' && res.event) {
+    if (res.event.isDemo) parts.push('데모 이벤트(가상)');
+    if (res.event.trigger) parts.push(`감지 이유: ${res.event.trigger.reason === 'sound' ? '소리' : '움직임'}`);
+  }
+  return {
+    zone: base.zone || 'other',
+    zoneLabel: z.label,
+    behaviors: (base.postures || []).map(postureLabel),
+    timeLabel: base.timeBucket ? base.timeBucket.label : '',
+    acousticSummary: parts.join(' · ').slice(0, 680),
+    catProfile: { name: state.profile.name || '', age: state.profile.age || '', note: state.profile.note || '' },
+    topPatterns: topDictionaryPatterns(5),
+  };
+}
+
+function cloudSubtypeFromLabel(label) {
+  const t = String(label || '');
+  if (/골골|purr/i.test(t)) return 'purr';
+  if (/트릴|trill|brrr/i.test(t)) return 'trill';
+  if (/채터|chatter/i.test(t)) return 'chatter';
+  if (/하악|hiss/i.test(t)) return 'hiss';
+  if (/으르렁|growl/i.test(t)) return 'growl';
+  if (/스퀴크|squeak/i.test(t)) return 'squeak';
+  if (/모안|moan/i.test(t)) return 'moan';
+  if (/야옹|meow/i.test(t)) return 'meow';
+  return 'unknown';
+}
+
+function buildCloudAiResult(res, payload) {
+  const base = res.analysis;
+  const r = (payload && payload.result) || {};
+  const pick = (t, fallback) => {
+    if (!t) return fallback;
+    const key = t.intentKey;
+    if (key && INTENTS[key]) {
+      const it = INTENTS[key];
+      const conf = clamp(Math.round(Number(t.prob) || fallback.prob), 5, 95);
+      return { ...it, prob: conf, desc: t.summary ? String(t.summary) : it.desc, aiTitle: t.title || '' };
+    }
+    return fallback;
+  };
+  const top1 = pick(r.top1, base.top1);
+  let top2 = pick(r.top2, base.top2);
+  if (!top2 || top2.id === top1.id) top2 = (base.top2 && base.top2.id !== top1.id) ? base.top2 : ((base.ranked || []).find(x => x.id !== top1.id) || null);
+  const group = CLOUD_SOUND_GROUP_MAP[r.soundGroup] || 'unknown';
+  const subtype = cloudSubtypeFromLabel(r.soundType);
+  const sound = {
+    ...(res.sound || base.sound || {}),
+    group, subtype,
+    subtypeLabel: r.soundType || '소리 단서 없음',
+    aiLabel: r.soundType || '',
+    confidence: 0,
+  };
+  const visualCues = (Array.isArray(r.visualCues) ? r.visualCues : []).map(String).filter(Boolean);
+  const reasons = (Array.isArray(r.reasons) ? r.reasons : []).map(String).filter(Boolean);
+  const reasoning = reasons.map(t => ({ icon: '☁️', title: '클라우드 AI 근거', text: t }));
+  if (!reasoning.length) reasoning.push({ icon: '☁️', title: '클라우드 AI', text: '첨부한 미디어와 단서를 함께 살펴 추정했어요.' });
+  reasoning.push({ icon: '📍', title: '입력한 단서', text: `${zoneById(base.zone).label} · ${postureSummary(base.postures || [])} · ${base.timeBucket.label}` });
+  const cautions = r.caution ? [String(r.caution)] : [];
+  return {
+    source: 'cloud',
+    sourceLabel: '☁️ 클라우드 Gemini AI 정밀 분석',
+    top1, top2, sound, reasoning, cautions, visualCues,
+    model: (payload && payload.model) || '',
+    hadMedia: !!(payload && payload.hadMedia),
+  };
+}
+
+function cloudErrorMessage(err) {
+  if (!err) return '클라우드 서버에 연결하지 못했어요. 기기 기본 분석 결과는 그대로 보여 드려요.';
+  if (err.name === 'AbortError' || err.code === 'ABORT_ERR') return '응답이 늦어 지금은 연결을 멈췄어요. 기기 기본 분석 결과는 그대로 보여 드려요.';
+  if (err.code && String(err.code).indexOf('HTTP_') !== 0) return String(err.message || err.code);
+  return '클라우드 서버에 연결하지 못했어요. 기기 기본 분석 결과는 그대로 보여 드려요.';
+}
+
+async function runCloudAnalyze(res) {
+  if (!res || res.cloudLoading) return;
+  if (!cloud.catAnalyze) { toast('클라우드 AI 서버가 아직 준비되지 않았어요. 기기 기본 분석을 보여 드려요.'); return; }
+  res.cloudLoading = true; res.cloudError = null;
+  renderResult(res);
+  try {
+    const media = await collectCloudMedia(res);
+    let note = '';
+    if (media && media.skipped === 'too_large') note = '파일이 9MB보다 커서 ☁️ AI가 미디어를 직접 보지 못하고 상황 단서만으로 분석했어요.';
+    if (media && media.skipped === 'unsupported') note = '이 미디어 형식은 AI가 직접 읽지 못해 상황 단서만으로 분석했어요.';
+    const body = { context: buildCloudContext(res), mode: res.mode === 'watch' ? 'watch' : 'instant' };
+    if (media && media.base64) { body.mediaBase64 = media.base64; body.mimeType = media.mimeType; }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, CLOUD_ANALYZE_TIMEOUT_MS);
+    let payload = null;
+    try {
+      const resp = await fetch(`${CLOUD_WORKER_URL}/api/cat-analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: ctrl.signal,
+      });
+      let j = null;
+      try { j = await resp.json(); } catch (_) { j = null; }
+      if (!resp.ok || !j || j.ok !== true || !j.result) {
+        const code = (j && j.error && j.error.code) || ('HTTP_' + resp.status);
+        const message = (j && j.error && j.error.message) || '클라우드 AI 서버가 응답하지 않았어요.';
+        const e = new Error(message); e.code = code; throw e;
+      }
+      payload = j;
+    } finally { clearTimeout(timer); }
+    const built = buildCloudAiResult(res, payload);
+    res.cloud = built;
+    res.ai = built;
+    res.cloudError = null;
+    if (res.mode === 'watch' && res.event) res.event.ai = built;
+    toast(note || '☁️ 클라우드 AI 정밀 분석 결과를 불러왔어요', note ? 3400 : 2200);
+  } catch (err) {
+    if (err && err.code === 'NOT_FOUND') { cloud.catAnalyze = false; cloud.status = 'unavailable'; updateCloudUI(); }
+    res.cloudError = cloudErrorMessage(err);
+    toast('☁️ 클라우드 AI는 지금 연결이 안 돼요. 기본 분석 결과는 그대로예요.');
+  } finally {
+    res.cloudLoading = false;
     renderResult(res);
     if (currentResult === res && !$('#resultSheet').hidden) { try { $('#resultBody').scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {} }
   }
@@ -1060,7 +1363,9 @@ function openWatchEvent(eventId) {
   currentResult = {
     mode: 'watch', analysis: base, sound, pending: null, event: ev,
     historyId: ev.historyId, feedback: ev.feedback || null, ai: ev.ai || null,
-    aiLoading: false, aiError: null, ts: ev.ts,
+    aiLoading: false, aiError: null,
+    cloud: (ev.ai && ev.ai.source === 'cloud') ? ev.ai : null, cloudLoading: false, cloudError: null,
+    ts: ev.ts,
   };
   renderResult(currentResult);
   openSheet('resultSheet');
@@ -1590,6 +1895,8 @@ function init() {
   renderWatchTimeline();
   renderAll();
   updateGeminiUI();
+  updateCloudUI();
+  checkCloudHealth(); // 조용히 /api/health 확인 — 실패해도 기기 기본 분석으로 그대로 동작
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
