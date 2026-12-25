@@ -698,30 +698,37 @@ async function runTextQuestion(rawQuestion) {
 
 /* --- 즉석 녹음 (MediaRecorder) --- */
 let rec = null;
-async function startRecording(withVideo) {
+let recFacing = 'environment';
+async function openCameraStream(facing) {
+  const attempts = [
+    { audio: true, video: { facingMode: { exact: facing }, width: { ideal: 640 }, height: { ideal: 480 } } },
+    { audio: true, video: { facingMode: { ideal: facing }, width: { ideal: 640 }, height: { ideal: 480 } } },
+    { audio: true, video: true },
+  ];
+  let lastErr;
+  for (const constraints of attempts) {
+    try { return await navigator.mediaDevices.getUserMedia(constraints); } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error('camera open failed');
+}
+async function startRecording(withVideo, facingOverride) {
   if (rec) return;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     toast('이 브라우저에서는 녹음을 지원하지 않아요. 파일 올리기나 샘플을 이용해 주세요.');
     return;
   }
+  const facing = facingOverride || recFacing || 'environment';
+  recFacing = facing;
   try {
-    let stream;
-    if (withVideo) {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } },
-        });
-      } catch (_) {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
-      }
-    } else {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    }
+    const stream = withVideo
+      ? await openCameraStream(facing)
+      : await navigator.mediaDevices.getUserMedia({ audio: true });
     if (typeof MediaRecorder === 'undefined') throw new Error('no MediaRecorder');
     const card = $('#recordCard');
     card.hidden = false;
     card.classList.toggle('audio-only', !withVideo);
+    const flipBtn = $('#btnFlipCam');
+    if (flipBtn) flipBtn.hidden = !withVideo;
     if (withVideo) {
       const rv = $('#recordVideo');
       rv.setAttribute('autoplay', '');
@@ -2121,6 +2128,20 @@ function bindEvents() {
   $('#btnRecordVideo').addEventListener('click', () => startRecording(true));
   $('#btnRecordAudio').addEventListener('click', () => startRecording(false));
   $('#btnStopRecord').addEventListener('click', stopRecording);
+  $('#btnFlipCam').addEventListener('click', () => {
+    const next = recFacing === 'environment' ? 'user' : 'environment';
+    if (!rec || !rec.withVideo) return;
+    const oldStream = rec.stream;
+    const oldRec = rec.recorder;
+    clearInterval(rec.timer);
+    clearTimeout(rec.autoStop);
+    oldRec.onstop = null;
+    try { oldRec.stop(); } catch (_) {}
+    oldStream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
+    $('#recordVideo').srcObject = null;
+    rec = null;
+    startRecording(true, next);
+  });
   $('#btnAnalyze').addEventListener('click', runInstantAnalysis);
 
   // 탭1 맨 위 AI 텍스트 질문 바 (질문 버튼 클릭·Enter 둘 다 submit 으로 들어옴)
