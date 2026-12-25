@@ -705,13 +705,36 @@ async function startRecording(withVideo) {
     return;
   }
   try {
-    const stream = await navigator.mediaDevices.getUserMedia(withVideo
-      ? { audio: true, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } }
-      : { audio: true });
+    let stream;
+    if (withVideo) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } },
+        });
+      } catch (_) {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+      }
+    } else {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    }
     if (typeof MediaRecorder === 'undefined') throw new Error('no MediaRecorder');
+    const card = $('#recordCard');
+    card.hidden = false;
+    card.classList.toggle('audio-only', !withVideo);
+    if (withVideo) {
+      const rv = $('#recordVideo');
+      rv.setAttribute('autoplay', '');
+      rv.setAttribute('muted', '');
+      rv.setAttribute('playsinline', '');
+      rv.setAttribute('webkit-playsinline', '');
+      rv.muted = true;
+      rv.srcObject = stream;
+      try { await rv.play(); } catch (_) {}
+    }
     const candidates = withVideo
-      ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
-      : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/mpeg'];
+      ? ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+      : ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mpeg'];
     let mime = '';
     for (const m of candidates) { if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) { mime = m; break; } }
     const recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
@@ -733,15 +756,6 @@ async function startRecording(withVideo) {
     };
     recorder.start();
     rec = { recorder, stream, chunks, withVideo, startedAt: performance.now(), timer: null, autoStop: null };
-    const card = $('#recordCard');
-    card.hidden = false;
-    card.classList.toggle('audio-only', !withVideo);
-    if (withVideo) {
-      const rv = $('#recordVideo');
-      rv.srcObject = stream;
-      rv.muted = true;
-      rv.play().catch(() => {});
-    }
     $('#recordLabel').textContent = withVideo ? '영상 녹음 중…' : '소리 녹음 중…';
     $('#recordTime').textContent = '0.0초';
     rec.timer = setInterval(() => {
