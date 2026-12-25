@@ -51,6 +51,11 @@
   <main class="main" id="main">
     <!-- ============ TAB 1: 즉시 분석 ============ -->
     <section class="tab-panel active" id="tab-analyze" data-tab="analyze" role="tabpanel" aria-label="즉시 분석">
+      <form class="card qa-card" id="qaForm" autocomplete="off" novalidate role="search" aria-label="AI에게 텍스트로 질문">
+        <input class="qa-input" id="qaInput" type="text" maxlength="120" enterkeyhint="send" spellcheck="false" placeholder="예: 갑자기 꼬리를 탁탁 치며 울어요" aria-label="고양이 행동을 텍스트로 적어 AI에게 질문">
+        <button class="qa-btn" id="qaSubmit" type="submit" aria-label="질문 보내기">질문</button>
+      </form>
+
       <div class="hero-card compact">
         <div class="hero-eyebrow">🐾 고양이 전용 말 해석</div>
         <h2 class="hero-title">우리 고양이, 무슨 말을 할까요?</h2>

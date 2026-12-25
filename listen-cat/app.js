@@ -291,7 +291,7 @@ function renderHistory() {
             <span>${z.emoji} ${esc(z.label)}</span>
             ${badges.join('')}
           </div>
-          <div class="hi-intent">${topEmoji} ${esc(topLabel)}<small>${it.top ? it.top.prob + '%' : ''} · ${esc(soundLabelOf(it.subtype))}</small></div>
+          <div class="hi-intent">${topEmoji} ${esc(topLabel)}<small>${it.top ? it.top.prob + '%' : ''} · ${esc(it.qa ? '텍스트 질문' : soundLabelOf(it.subtype))}</small></div>
           <div class="hi-foot">
             ${it.hasAudio ? `<button type="button" data-play="${esc(it.id)}">▶ 소리 듣기</button>` : ''}
             <button type="button" class="danger" data-del-history="${esc(it.id)}">삭제</button>
@@ -486,6 +486,174 @@ async function runInstantAnalysis() {
   }
 }
 
+/* =========================================================================
+ * 💬 AI에게 텍스트로 질문 (탭 1 맨 위 질문 바 → POST /api/cat-analyze)
+ *  - 질문 한 줄을 그대로 Worker 에 보내 ☁️ 클라우드 Gemini AI 정밀 분석을 받는다
+ *  - 서버 연결 실패·오프라인이면 기기 키워드 추정 + ‘다시 시도’ 버튼으로 안전하게 폴백
+ * ========================================================================= */
+let qaLoading = false;
+
+/* 질문 문장에서 자주 쓰는 낱말 → 뜻(intent) 힌트 (기기 기본 추정·오프라인 폴백용) */
+const QA_KEYWORD_RULES = [
+  { id: 'litter',    re: /화장실|모래|소변|오줌|대변|응가|배뇨|똥/i },
+  { id: 'defensive', re: /하악|으르렁|이빨|공격|화가|화남|경고|할퀴|물려|예민|짜증/i },
+  { id: 'anxious',   re: /긴장|불안|무서|겁|도망|숨었|숨는|떨|귀를 뒤|부풀|경계/i },
+  { id: 'pain',      re: /아파|아픈|통증|절뚝|구토|토했|토를|밥을 안|안 먹|못 먹|하루 종일 울/i },
+  { id: 'hunting',   re: /채터|사냥|창밖|벌레|새를|새가|딱딱|이를 딱/i },
+  { id: 'door',      re: /문 앞|문을|문 밖|현관|나가|들어가|드나|출입|문 열/i },
+  { id: 'food',      re: /밥|사료|간식|먹이|배고|배가 고|먹을|물 마|물그릇|그릇/i },
+  { id: 'content',   re: /골골|그르릉|편안|만족|행복|낮잠|식빵|엎드려/i },
+  { id: 'greeting',  re: /인사|반가|트릴|마중|꼬리를 세우/i },
+  { id: 'affection', re: /비비|문지|쓰다듬|안아|무릎|애정|꾹꾹|곁에|따라/i },
+  { id: 'lonely',    re: /혼자|외로|찾아|그리/i },
+  { id: 'attention', re: /놀아|놀이|관심|쳐다|야옹|울어|운다|보채|짧게 울|꼬리.{0,4}(탁탁|흔들|치)/i },
+];
+
+function qaKeywordHits(q) {
+  const s = String(q || '');
+  const hits = [];
+  for (const r of QA_KEYWORD_RULES) if (r.re.test(s)) hits.push(r.id);
+  return hits;
+}
+
+/* 질문 내용 + 장소·자세·사전으로 만드는 기기 기본 추정 (클라우드 응답 전·오프라인 폴백) */
+function qaBaseAnalysis(question, date) {
+  const zone = sel.zone || 'other';
+  const postures = [...sel.postures];
+  const base = inferIntent({ zone, postures, sound: null, dict: state.dict, date });
+  base.zone = zone; base.postures = postures;
+  const hits = qaKeywordHits(question);
+  const priorById = {};
+  (base.ranked || []).forEach(r => { priorById[r.id] = r.prob / 100; });
+  const scored = INTENT_LIST.map(it => {
+    const prior = priorById[it.id] != null ? priorById[it.id] : 0.03;
+    const bonus = hits.includes(it.id) ? (0.42 + (hits[0] === it.id ? 0.12 : 0)) : 0;
+    return { it, s: prior + bonus };
+  }).sort((a, b) => b.s - a.s);
+  const total = scored.reduce((a, x) => a + x.s, 0) || 1;
+  const pub = (x) => ({ id: x.it.id, emoji: x.it.emoji, label: x.it.label, short: x.it.short, desc: x.it.desc, prob: clamp(Math.round((x.s / total) * 100), 6, 92) });
+  base.top1 = pub(scored[0]);
+  base.top2 = pub(scored[1]);
+  if (base.top2.prob >= base.top1.prob) base.top2.prob = Math.max(5, base.top1.prob - 8);
+  base.ranked = scored.slice(0, 5).map(pub);
+  base.reasoning = [
+    { icon: '💬', title: '적어 주신 질문', text: `“${question}”` },
+    ...(base.reasoning || []).filter(r => r.title !== '소리'),
+    hits.length
+      ? { icon: '🔤', title: '질문 키워드', text: `‘${scored[0].it.label}’ 쪽 낱말이 보여 기기 기본 추정에 반영했어요.` }
+      : { icon: '🔤', title: '질문 키워드', text: '뚜렷한 낱말이 없어 장소·자세·사전 단서로 추정했어요.' },
+  ];
+  if (scored[0].it.id === 'pain' && !(base.cautions || []).length) {
+    base.cautions = ['통증·불편 신호일 수 있어요. 밥·물을 거부하거나 숨는 모습이 이어지면 수의사 상담을 권해요.'];
+  }
+  return base;
+}
+
+function buildQaCloudContext(res, question) {
+  const base = res.analysis;
+  const z = zoneById(base.zone);
+  const behaviors = (base.postures || []).map(postureLabel);
+  behaviors.push(question);
+  return {
+    zone: base.zone || 'other',
+    zoneLabel: z.label,
+    behaviors,
+    timeLabel: base.timeBucket ? base.timeBucket.label : '',
+    acousticSummary: `텍스트 질문: ${question}`.slice(0, 680),
+    catProfile: { name: state.profile.name || '', age: state.profile.age || '', note: state.profile.note || '' },
+    topPatterns: topDictionaryPatterns(5),
+  };
+}
+
+function setQaLoading(on) {
+  qaLoading = !!on;
+  const btn = $('#qaSubmit');
+  const input = $('#qaInput');
+  if (btn) {
+    btn.disabled = !!on;
+    btn.setAttribute('aria-busy', on ? 'true' : 'false');
+    btn.innerHTML = on ? '<span class="ai-loading"></span>질문 중' : '질문';
+  }
+  if (input) input.disabled = !!on;
+}
+
+function qaCloudErrorMessage(err) {
+  if (!err) return '클라우드 서버에 연결하지 못했어요.';
+  if (err.name === 'AbortError' || err.code === 'ABORT_ERR') return '응답이 늦어 연결을 멈췄어요.';
+  if (err.code && String(err.code).indexOf('HTTP_') !== 0) return String(err.message || err.code);
+  return '클라우드 서버에 연결하지 못했어요.';
+}
+
+async function runQaCloudAnalyze(res, questionArg) {
+  if (!res || res.cloudLoading) return;
+  const question = questionArg || (res.qa && res.qa.question) || '';
+  if (!question) return;
+  res.cloudLoading = true; res.cloudError = null; res.aiError = null;
+  renderResult(res);
+  setQaLoading(true);
+  try {
+    const body = { context: buildQaCloudContext(res, question), mode: 'instant' };
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, CLOUD_ANALYZE_TIMEOUT_MS);
+    let payload = null;
+    try {
+      const resp = await fetch(`${CLOUD_WORKER_URL}/api/cat-analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: ctrl.signal,
+      });
+      let j = null;
+      try { j = await resp.json(); } catch (_) { j = null; }
+      if (!resp.ok || !j || j.ok !== true || !j.result) {
+        const code = (j && j.error && j.error.code) || ('HTTP_' + resp.status);
+        const message = (j && j.error && j.error.message) || '클라우드 AI 서버가 응답하지 않았어요.';
+        const e = new Error(message); e.code = code; throw e;
+      }
+      payload = j;
+    } finally { clearTimeout(timer); }
+    cloud.catAnalyze = true; cloud.status = 'ready'; cloud.error = null;
+    updateCloudUI();
+    const built = buildCloudAiResult(res, payload);
+    res.cloud = built; res.ai = built; res.cloudError = null;
+    toast('☁️ 클라우드 AI 정밀 분석 결과를 불러왔어요');
+  } catch (err) {
+    if (err && err.code === 'NOT_FOUND') { cloud.catAnalyze = false; cloud.status = 'unavailable'; updateCloudUI(); }
+    res.cloudError = `${qaCloudErrorMessage(err)} 질문 키워드로 추정한 기본 결과를 먼저 보여 드려요.`;
+    toast('☁️ 클라우드 AI는 지금 연결이 안 돼요. 키워드로 추정한 결과를 보여 드려요.');
+  } finally {
+    res.cloudLoading = false;
+    setQaLoading(false);
+    renderResult(res);
+    if (currentResult === res && !$('#resultSheet').hidden) { try { $('#resultBody').scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {} }
+  }
+}
+
+async function runTextQuestion(rawQuestion) {
+  const question = String(rawQuestion || '').trim().slice(0, 200);
+  if (!question) { toast('궁금한 고양이 행동을 먼저 적어 주세요'); try { $('#qaInput').focus(); } catch (_) {} return; }
+  if (qaLoading) return;
+  const input = $('#qaInput');
+  if (input) { input.value = ''; try { input.blur(); } catch (_) {} }
+  const date = new Date();
+  const analysis = qaBaseAnalysis(question, date);
+  const res = {
+    mode: 'instant', qa: { question }, analysis, sound: null, pending: null,
+    historyId: null, feedback: null, ai: null, aiLoading: false, aiError: null,
+    cloud: null, cloudLoading: false, cloudError: null, ts: date.getTime(),
+  };
+  currentResult = res;
+  renderResult(res);
+  openSheet('resultSheet');
+  if (cloud.catAnalyze || cloud.status === 'checking') {
+    await runQaCloudAnalyze(res, question);
+  } else {
+    res.cloudError = '지금은 클라우드 AI 서버에 연결할 수 없어 질문 키워드로 추정한 기본 결과를 보여 드려요.';
+    renderResult(res);
+    toast('☁️ 클라우드 AI 연결이 안 돼 키워드로 추정했어요. 다시 시도해 주세요.');
+  }
+}
+
 /* --- 즉석 녹음 (MediaRecorder) --- */
 let rec = null;
 async function startRecording(withVideo) {
@@ -577,6 +745,18 @@ function soundMetaOf(res) {
   };
 }
 
+/* 사전 피드백에 쓸 소리 메타 — 텍스트 질문 결과는 AI가 추정한 소리(있으면)를 사용 */
+function resultSoundMeta(res) {
+  const baseMeta = soundMetaOf(res);
+  if (!res.qa) return baseMeta;
+  const shown = res.ai || res.analysis;
+  const snd = shown && shown.sound;
+  if (snd && snd.subtype && snd.subtype !== 'unknown') {
+    return { ...baseMeta, group: snd.group || 'unknown', subtype: snd.subtype, subtypeLabel: snd.subtypeLabel || soundLabelOf(snd.subtype) };
+  }
+  return baseMeta;
+}
+
 function reasoningHtml(list) {
   if (!list || !list.length) return '';
   return `<ul class="reason-list">${list.map(r => `
@@ -606,6 +786,8 @@ function intentCardHtml(intent, rank) {
 function renderResult(res) {
   const body = $('#resultBody');
   if (!res) { body.innerHTML = ''; return; }
+  const heading = $('#resultHeading');
+  if (heading) heading.textContent = res.qa ? '질문 결과' : '분석 결과';
   const isAi = !!res.ai;
   const shown = isAi ? res.ai : res.analysis;
   const base = res.analysis;
@@ -629,13 +811,14 @@ function renderResult(res) {
     stripSub = parts.length ? parts.join(' · ') : '';
   } else if (res.soundError) {
     stripSub = '소리를 읽지 못해 상황·자세로 추정했어요';
+  } else if (res.qa) {
+    stripSub = '질문 내용을 바탕으로 기기에서 기본 추정했어요';
   } else {
     stripSub = '소리 단서 없이 상황·자세·사전으로 추정했어요';
   }
 
   const dateText = fmtDateTime(res.ts || base.date || Date.now());
   const intentLabel = (id) => { const i = intentById(id); return i ? i.short : id; };
-
   let feedbackHtml = '';
   if (res.feedback) {
     const fb = res.feedback;
@@ -663,7 +846,7 @@ function renderResult(res) {
   const canGemini = !isAi && !!geminiKey && !!(res.pending && res.pending.file) && res.pending.kind !== 'sample';
   const actions = [];
   if (!res.historyId) actions.push(`<button type="button" class="ghost-btn" data-act="save">📖 사전에 저장</button>`);
-  if (cloud.catAnalyze && !isAi) {
+  if ((cloud.catAnalyze || res.qa) && !isAi) {
     const cloudLabel = res.cloudLoading ? '<span class="ai-loading"></span>☁️ 클라우드 AI 분석 중…'
       : (res.cloud ? '☁️ 클라우드 AI 결과 다시 보기' : (res.cloudError ? '☁️ 클라우드 AI 다시 시도' : '☁️ 클라우드 AI 정밀 분석'));
     actions.push(`<button type="button" class="ghost-btn ai-btn cloud-btn" data-act="cloud" ${res.cloudLoading ? 'disabled' : ''}>${cloudLabel}</button>`);
@@ -674,7 +857,7 @@ function renderResult(res) {
   const cautions = (shown.cautions || []).map(c => `<div class="caution-box"><b>⚠️ 참고하세요</b>${esc(c)}</div>`).join('');
   const aiErrorHtml = res.aiError ? `<div class="caution-box" style="background:#FBEAE6;border-color:#EBC7BF;color:#8E3A2C"><b>⚠️ AI 분석에 실패했어요</b>${esc(res.aiError)}</div>` : '';
   const cloudLoadingHtml = (res.cloudLoading && !isAi)
-    ? `<div class="cloud-loading" id="cloudLoading"><span class="ai-loading"></span>☁️ 클라우드 AI가 사진·소리·단서를 함께 읽는 중이에요…</div>` : '';
+    ? `<div class="cloud-loading" id="cloudLoading"><span class="ai-loading"></span>${res.qa ? '☁️ 클라우드 AI가 질문을 읽고 고양이의 마음을 추정하는 중이에요…' : '☁️ 클라우드 AI가 사진·소리·단서를 함께 읽는 중이에요…'}</div>` : '';
   const cloudErrorHtml = res.cloudError
     ? `<div class="cloud-fallback" id="cloudFallback"><b>☁️ 클라우드 AI는 지금 연결이 어려워요</b>${esc(res.cloudError)}</div>` : '';
   const visualCuesHtml = (isAi && Array.isArray(shown.visualCues) && shown.visualCues.length)
@@ -693,6 +876,7 @@ function renderResult(res) {
       <span class="source-badge ${badgeClass}">${badgeLabel}</span>
       <span class="result-date">${esc(dateText)}</span>
     </div>
+    ${res.qa ? `<div class="qa-echo" id="qaEcho">💬 ${esc(res.qa.question)}</div>` : ''}
     ${cloudLoadingHtml}
     <div class="group-strip ${group}">
       <span class="g-emoji">${meta.emoji}</span>
@@ -709,7 +893,7 @@ function renderResult(res) {
     ${aiErrorHtml}
     ${cautions}
     ${detailBoxHtml}
-    <p class="disclaimer">${isAi ? (isCloudAi ? '☁️ 클라우드 Gemini AI가 올린 미디어와 단서를 함께 읽어 추정한 결과예요. ' : 'Gemini AI가 올린 미디어와 단서를 함께 읽어 추정한 결과예요. ') : ''}이 해석은 확률 기반 참고이며 수의학적 진단이 아니에요. 건강이 걱정되면 수의사와 상담하세요.</p>
+    <p class="disclaimer">${isAi ? (isCloudAi ? (res.qa ? '☁️ 클라우드 Gemini AI가 적어 주신 질문과 단서를 함께 읽어 추정한 결과예요. ' : '☁️ 클라우드 Gemini AI가 올린 미디어와 단서를 함께 읽어 추정한 결과예요. ') : 'Gemini AI가 올린 미디어와 단서를 함께 읽어 추정한 결과예요. ') : ''}이 해석은 확률 기반 참고이며 수의학적 진단이 아니에요. 건강이 걱정되면 수의사와 상담하세요.</p>
     ${actions.length ? `<div class="result-actions">${actions.join('')}</div>` : ''}
   `;
 }
@@ -721,7 +905,7 @@ function ensureHistoryItem(res) {
   }
   const shown = res.ai || res.analysis;
   const base = res.analysis;
-  const meta = soundMetaOf(res);
+  const meta = resultSoundMeta(res);
 
   if (res.mode === 'watch' && res.event) {
     const ev = res.event;
@@ -746,6 +930,7 @@ function ensureHistoryItem(res) {
   const id = uid('h');
   const item = {
     id, ts: res.ts || Date.now(), mode: 'instant', isDemo: !!(res.pending && (res.pending.kind === 'sample' || res.pending.isDemo)),
+    qa: res.qa ? res.qa.question : null,
     zone: base.zone || 'other', postures: base.postures || [],
     subtype: meta.subtype, group: meta.group, soundLabel: meta.subtypeLabel,
     top: pickTop(shown.top1), second: shown.top2 ? pickTop(shown.top2) : null,
@@ -785,9 +970,10 @@ function handleSaveOnly(res) {
 function handleFeedback(res, agree, chosenId) {
   if (!res) return;
   if (res.feedback) return;
+  if (res.qa && res.cloudLoading) { toast('☁️ 클라우드 AI가 질문을 읽는 중이에요. 잠시만 기다려 주세요'); return; }
   const shown = res.ai || res.analysis;
   const base = res.analysis;
-  const meta = soundMetaOf(res);
+  const meta = resultSoundMeta(res);
   const intentId = agree ? shown.top1.id : chosenId;
   if (!intentId || !intentById(intentId)) { toast('뜻을 찾지 못했어요. 다시 골라 주세요.'); return; }
   const ctx = { zone: base.zone || 'other', subtype: meta.subtype, postures: base.postures || [] };
@@ -846,7 +1032,8 @@ function bindResultSheet() {
     else if (act === 'gemini') runGemini(currentResult);
     else if (act === 'cloud') {
       const cur = currentResult;
-      if (cur.cloud && !cur.cloudError) { cur.ai = cur.cloud; cur.aiError = null; renderResult(cur); }
+      if (cur.qa) runQaCloudAnalyze(cur);
+      else if (cur.cloud && !cur.cloudError) { cur.ai = cur.cloud; cur.aiError = null; renderResult(cur); }
       else runCloudAnalyze(cur);
     }
     else if (act === 'base') { currentResult.ai = null; currentResult.aiError = null; renderResult(currentResult); }
@@ -1790,6 +1977,12 @@ function bindEvents() {
   $('#btnRecordAudio').addEventListener('click', () => startRecording(false));
   $('#btnStopRecord').addEventListener('click', stopRecording);
   $('#btnAnalyze').addEventListener('click', runInstantAnalysis);
+
+  // 탭1 맨 위 AI 텍스트 질문 바 (질문 버튼 클릭·Enter 둘 다 submit 으로 들어옴)
+  $('#qaForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    runTextQuestion($('#qaInput').value);
+  });
 
   // 탭2
   $('#btnWatchToggle').addEventListener('click', startWatch);
