@@ -179,6 +179,7 @@ function switchTab(tab) {
   });
   $$('.tab-panel').forEach(p => p.classList.toggle('active', p.dataset.tab === tab));
   try { window.scrollTo({ top: 0 }); } catch (_) {}
+  if (qaVoice) stopQaVoice(true); // 탭을 옮기면 듣던 말은 입력칸에 담기만 한다
   if (tab === 'dict') { renderDict(); renderHistory(); hydrateHistoryMedia(); }
   if (tab === 'watch') renderWatchTimeline();
 }
@@ -581,6 +582,157 @@ function setQaLoading(on) {
     btn.innerHTML = on ? '<span class="ai-loading"></span>질문 중' : '질문';
   }
   if (input) input.disabled = !!on;
+  const mic = $('#btnQaVoice');
+  if (mic) mic.disabled = !!on;
+}
+
+/* --- 🎤 말로 질문하기 (Web Speech API · ko-KR) --- */
+const QA_PLACEHOLDER_DEFAULT = '예: 갑자기 꼬리를 탁탁 치며 울어요';
+const QA_PLACEHOLDER_LISTENING = '듣고 있어요… 말씀해 주세요';
+const QA_VOICE_AUTO_SUBMIT_MS = 150;
+const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+let qaVoice = null;      // 듣는 중 세션 { rec, finalText, interimText, manualStop, gotError, finished }
+let qaVoiceBase = '';    // 듣기 전에 입력칸에 있던 글자
+let qaVoiceAutoTimer = null;
+
+function cancelQaVoiceAutoSubmit() {
+  if (qaVoiceAutoTimer) { clearTimeout(qaVoiceAutoTimer); qaVoiceAutoTimer = null; }
+}
+
+function setQaVoiceUI(listening) {
+  const btn = $('#btnQaVoice');
+  const input = $('#qaInput');
+  const form = $('#qaForm');
+  if (btn) {
+    btn.classList.toggle('is-listening', !!listening);
+    btn.setAttribute('aria-pressed', listening ? 'true' : 'false');
+    btn.setAttribute('aria-label', listening ? '말로 질문 멈추기' : '말로 질문하기');
+    btn.title = listening ? '말로 질문 멈추기' : '말로 질문하기';
+    const icon = btn.querySelector('.qa-mic-icon');
+    if (icon) icon.textContent = listening ? '■' : '🎤';
+  }
+  if (form) form.classList.toggle('is-listening', !!listening);
+  if (input) {
+    input.classList.toggle('is-listening', !!listening);
+    input.placeholder = listening ? QA_PLACEHOLDER_LISTENING : QA_PLACEHOLDER_DEFAULT;
+  }
+}
+
+function finishQaVoice(s) {
+  if (!s || s.finished) return;
+  s.finished = true;
+  clearTimeout(s.stopFallback);
+  if (qaVoice !== s) return;
+  qaVoice = null;
+  setQaVoiceUI(false);
+  if (s.discard) return; // 질문 전송 등으로 조용히 버린 경우
+  const input = $('#qaInput');
+  const spoken = String(s.finalText || s.interimText || '').trim();
+  const combined = [qaVoiceBase, spoken].filter(Boolean).join(' ').trim();
+  if (s.gotError) {
+    // 오류 전에 들린 말이 있으면 입력칸에 남겨 둔다
+    if (input) input.value = spoken ? combined : qaVoiceBase;
+    return;
+  }
+  if (s.manualStop) {
+    // 버튼을 다시 눌러 멈춘 경우: 자동 전송하지 않고 입력칸에 담아 수정·질문 누르기용으로 남긴다
+    if (input) input.value = combined;
+    if (spoken) toast('🎤 말한 내용을 입력칸에 담았어요. 확인하고 질문을 눌러 주세요');
+    else toast('듣기를 멈췄어요');
+    return;
+  }
+  if (spoken.length < 2) {
+    if (input) input.value = qaVoiceBase;
+    toast('들린 말이 없어요. 다시 눌러 말씀해 주세요');
+    return;
+  }
+  if (input) input.value = combined;
+  toast(`🎤 “${spoken}” 질문했어요!`);
+  cancelQaVoiceAutoSubmit();
+  const question = combined;
+  qaVoiceAutoTimer = setTimeout(() => {
+    qaVoiceAutoTimer = null;
+    if (qaVoice || qaLoading) return;
+    const cur = (($('#qaInput') || {}).value || '').trim();
+    if (cur !== question) return; // 그새 사용자가 글을 고쳤으면 자동 전송하지 않는다
+    runTextQuestion(question);
+  }, QA_VOICE_AUTO_SUBMIT_MS);
+}
+
+function stopQaVoice(manual = true) {
+  const s = qaVoice;
+  if (!s) return;
+  s.manualStop = !!manual;
+  try { s.rec.stop(); } catch (_) {}
+  // 일부 브라우저에서 onend 가 오지 않을 때를 대비한 안전장치
+  clearTimeout(s.stopFallback);
+  s.stopFallback = setTimeout(() => { if (qaVoice === s && !s.finished) finishQaVoice(s); }, 1500);
+}
+
+/* 듣기를 조용히 버린다(입력칸을 건드리지 않음) — 질문 전송 시 사용 */
+function cancelQaVoice() {
+  const s = qaVoice;
+  if (!s) return;
+  s.discard = true;
+  s.manualStop = true;
+  try { if (typeof s.rec.abort === 'function') s.rec.abort(); else s.rec.stop(); } catch (_) {}
+  clearTimeout(s.stopFallback);
+  s.stopFallback = setTimeout(() => { if (qaVoice === s && !s.finished) finishQaVoice(s); }, 800);
+}
+
+function startQaVoice() {
+  cancelQaVoiceAutoSubmit();
+  if (!SpeechRecognitionCtor) {
+    toast('이 브라우저는 음성 입력을 지원하지 않아요. 키보드 마이크 버튼을 눌러 주세요!');
+    return;
+  }
+  if (qaLoading) { toast('질문에 답하는 중이에요. 잠깐만요'); return; }
+  if (rec) { toast('녹음을 멈춘 뒤 말로 질문해 주세요'); return; }
+  if (watch.running) { toast('장시간 관찰을 멈춘 뒤 말로 질문해 주세요'); return; }  const input = $('#qaInput');
+  qaVoiceBase = ((input && input.value) || '').trim();
+  let recog;
+  try { recog = new SpeechRecognitionCtor(); } catch (_) { toast('음성 입력을 시작하지 못했어요. 다시 눌러 주세요'); return; }
+  const s = { rec: recog, finalText: '', interimText: '', manualStop: false, gotError: false, finished: false, stopFallback: null };
+  recog.lang = 'ko-KR';
+  recog.interimResults = true;
+  recog.continuous = false;
+  recog.maxAlternatives = 1;
+  recog.onstart = () => { if (qaVoice === s) setQaVoiceUI(true); };
+  recog.onresult = (e) => {
+    if (qaVoice !== s) return;
+    const finals = [], interims = [];
+    const rs = (e && e.results) || [];
+    for (let i = 0; i < rs.length; i++) {
+      const r = rs[i];
+      const t = String((r && r[0] && r[0].transcript) || '').trim();
+      if (!t) continue;
+      if (r.isFinal) finals.push(t); else interims.push(t);
+    }
+    s.finalText = finals.join(' ').trim();
+    s.interimText = interims.join(' ').trim();
+    const live = [s.finalText, s.interimText].filter(Boolean).join(' ').trim();
+    if (input && live) input.value = [qaVoiceBase, live].filter(Boolean).join(' ').trim();
+  };
+  recog.onerror = (e) => {
+    if (qaVoice !== s) return;
+    s.gotError = true;
+    const code = String((e && e.error) || '');
+    if (code === 'not-allowed' || code === 'service-not-allowed') toast('마이크 권한을 허용해 주세요');
+    else if (code === 'no-speech') toast('들린 말이 없어요. 다시 눌러 말씀해 주세요');
+    else if (code === 'audio-capture') toast('마이크를 찾을 수 없어요. 기기 마이크를 확인해 주세요');
+    else if (code === 'network') toast('음성 인식 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요');
+    else if (code === 'aborted') { /* 사용자가 멈춤 */ }
+    else toast('음성 입력 중 문제가 생겼어요. 다시 눌러 주세요');
+  };
+  recog.onend = () => { finishQaVoice(s); };
+  try { recog.start(); } catch (_) { toast('음성 입력을 시작하지 못했어요. 다시 눌러 주세요'); return; }
+  qaVoice = s;
+  setQaVoiceUI(true);
+}
+
+function onQaVoiceClick() {
+  if (qaVoice) { stopQaVoice(true); return; }
+  startQaVoice();
 }
 
 function qaCloudErrorMessage(err) {
@@ -713,6 +865,7 @@ async function openCameraStream(facing) {
 }
 async function startRecording(withVideo, facingOverride) {
   if (rec) return;
+  if (qaVoice) { cancelQaVoiceAutoSubmit(); stopQaVoice(true); }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     toast('이 브라우저에서는 녹음을 지원하지 않아요. 파일 올리기나 샘플을 이용해 주세요.');
     return;
@@ -1765,6 +1918,7 @@ function deleteWatchEvent(eventId) {
 async function startWatch() {
   const btn = $('#btnWatchToggle');
   if (watch.running) { stopWatch(); return; }
+  if (qaVoice) { cancelQaVoiceAutoSubmit(); stopQaVoice(true); }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     setWatchHint('이 브라우저에서는 카메라·마이크를 쓸 수 없어요. ‘✨ 데모 이벤트’로 체험해 보세요.');
     return;
@@ -2147,8 +2301,12 @@ function bindEvents() {
   // 탭1 맨 위 AI 텍스트 질문 바 (질문 버튼 클릭·Enter 둘 다 submit 으로 들어옴)
   $('#qaForm').addEventListener('submit', (e) => {
     e.preventDefault();
+    cancelQaVoiceAutoSubmit();
+    if (qaVoice) cancelQaVoice();
     runTextQuestion($('#qaInput').value);
   });
+  // 🎤 말로 질문하기 — 누르면 듣기 시작, 다시 누르면 멈춤
+  if ($('#btnQaVoice')) $('#btnQaVoice').addEventListener('click', onQaVoiceClick);
 
   // 탭2
   $('#btnWatchToggle').addEventListener('click', startWatch);

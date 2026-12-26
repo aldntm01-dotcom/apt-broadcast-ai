@@ -920,6 +920,37 @@ body.sheet-open .toast {
   width: 11px; height: 11px; margin-right: 0; vertical-align: 0;
   border-color: rgba(255, 255, 255, 0.45); border-top-color: #fff;
 }
+/* 🎤 말로 질문하기 — 스카이 3D 마이크 버튼 (듣는 중엔 코랄 펄스 + ■) */
+.qa-mic {
+  flex: 0 0 auto;
+  position: relative;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 46px; height: 46px; padding: 0;
+  border: none; border-radius: 15px;
+  background: linear-gradient(180deg, #4FC6FF 0%, var(--sky) 100%);
+  color: #fff;
+  box-shadow: 0 4px 0 var(--sky-dark);
+  transition: transform 0.07s ease, box-shadow 0.07s ease, background 0.12s, opacity 0.12s;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.qa-mic-icon { display: block; font-size: 19px; line-height: 1; pointer-events: none; }
+.qa-mic:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 var(--sky-dark); }
+.qa-mic:disabled { opacity: 0.5; filter: grayscale(0.35); }
+.qa-mic.is-listening {
+  background: linear-gradient(180deg, #FF7B7B 0%, var(--danger) 100%);
+  box-shadow: 0 4px 0 var(--danger-dark);
+  animation: qaMicPulse 1.05s ease-in-out infinite;
+}
+.qa-mic.is-listening .qa-mic-icon { font-size: 15px; }
+.qa-mic.is-listening:active:not(:disabled) { animation: none; box-shadow: 0 2px 0 var(--danger-dark); }
+@keyframes qaMicPulse {
+  0%, 100% { box-shadow: 0 4px 0 var(--danger-dark), 0 0 0 0 rgba(255, 75, 75, 0.5); }
+  50% { box-shadow: 0 4px 0 var(--danger-dark), 0 0 0 7px rgba(255, 75, 75, 0); }
+}
+.qa-card.is-listening { border-color: #FFB8B8; box-shadow: 0 4px 0 #FFD3D3; }
+.qa-input.is-listening { border-color: #FFB8B8; background: #FFF3F3; }
+.qa-input.is-listening::placeholder { color: #C97373; }
 .qa-echo {
   margin: 0 0 10px; padding: 9px 12px;
   border-radius: 14px; background: #FFF9E0; border: 2px solid #F2E5B8;
@@ -933,9 +964,12 @@ body.sheet-open .toast {
   .cap-label { font-size: 12px; }
   .intent-grid { grid-template-columns: 1fr; }
   .watch-actions { grid-template-columns: 1fr; }
+  .qa-card { gap: 6px; padding: 7px; }
   .qa-input { padding: 0 11px; font-size: 14px; }
   .qa-input::placeholder { font-size: 11.5px; }
-  .qa-btn { min-width: 58px; padding: 0 11px; }
+  .qa-mic { width: 44px; height: 44px; border-radius: 14px; }
+  .qa-mic-icon { font-size: 18px; }
+  .qa-btn { min-width: 52px; height: 44px; padding: 0 10px; }
   .result-lead { font-size: 15.5px; }
 }
 @media (prefers-reduced-motion: reduce) {
