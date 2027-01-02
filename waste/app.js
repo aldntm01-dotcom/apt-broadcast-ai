@@ -396,9 +396,17 @@
   /* ───────────────────────── 6. 저장·내역 ───────────────────────── */
   function saveCart() { try { localStorage.setItem(LS_CART, JSON.stringify(S.cart)); } catch (e) { } }
   function saveSaved() { try { localStorage.setItem(LS_SAVED, JSON.stringify(S.saved)); } catch (e) { } }
+  // 품목 데이터에서 확인 필요가 해제된 항목은 예전에 저장해 둔 담은 목록·내역의 배지도 지운다
+  function stillConfirm(id) {
+    const it = byId(id);
+    return !!(it && (it.confirm || (it.vars || []).some(v => v && v.confirm)));
+  }
+  function clearStaleConfirm(list) { (list || []).forEach(c => { if (c && c.confirm && !stillConfirm(c.id)) c.confirm = false; }); }
   function loadStorage() {
     try { const c = JSON.parse(localStorage.getItem(LS_CART) || '[]'); if (Array.isArray(c)) S.cart = c.filter(x => x && x.key && typeof x.price === 'number'); } catch (e) { }
     try { const s = JSON.parse(localStorage.getItem(LS_SAVED) || '[]'); if (Array.isArray(s)) S.saved = s.filter(x => x && x.id && Array.isArray(x.items)); } catch (e) { }
+    clearStaleConfirm(S.cart);
+    S.saved.forEach(r => clearStaleConfirm(r.items));
   }
   const pad2 = n => String(n).padStart(2, '0');
   function fmtDate(d) { return `${d.getMonth() + 1}월 ${d.getDate()}일 ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
@@ -520,7 +528,7 @@
     if (e.price == null && (amountOverride == null || !(amountOverride > 0))) { toast('현장 금액을 입력해 주세요'); return; }
     const price = e.price == null ? Math.round(amountOverride) : e.price;
     const spec = e.price == null ? '현장 입력' : (e.spec || e.label);
-    addToCart({ id: item.id, name: item.name, spec: spec, price: price, src: item.src, confirm: true && (e.confirm || e.price == null) });
+    addToCart({ id: item.id, name: item.name, spec: spec, price: price, src: item.src, confirm: !!(e.confirm || e.price == null) });
     toast(`담았어요 — ${item.name} ${e.price == null ? won(price) + '원' : e.label + ' ' + won(price) + '원'}`);
   }
 
