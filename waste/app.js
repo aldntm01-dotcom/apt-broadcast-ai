@@ -428,7 +428,6 @@
         <div class="rcpt-total"><span>합계 ${S.cart.length}품목 ${totalPoints()}점</span><b>${won(totalSum())}원</b></div>`;
     }
     $('#saveBtn').disabled = !S.cart.length;
-    $('#printBtn').disabled = !S.cart.length;
     $('#savedCount').textContent = S.saved.length ? `${S.saved.length}건` : '0건';
     const host = $('#savedList');
     if (!S.saved.length) { host.innerHTML = `<p class="res-hint">저장한 내역이 없어요. 위의 「이 내역 저장」을 누르면 기록이 남아요.</p>`; return; }
@@ -446,19 +445,6 @@
         </div>
       </div>`;
     }).join('');
-  }
-
-  function printCurrent() {
-    if (!S.cart.length) { toast('담은 품목이 없어요'); return; }
-    const html = `<div class="pr-wrap"><h1>수성구 대형폐기물 수수료 내역</h1><div class="pr-date">${fmtDate(new Date())} · 대구광역시 수성구 기준</div>
-      <table class="pr-table"><thead><tr><th>품목</th><th>규격</th><th>단가</th><th>수량</th><th>소계</th></tr></thead><tbody>
-      ${S.cart.map(c => `<tr><td>${esc(c.name)}${c.confirm ? ' *' : ''}</td><td>${esc(c.spec)}</td><td>${won(c.price)}</td><td>${c.qty}</td><td>${won(c.price * c.qty)}</td></tr>`).join('')}
-      </tbody></table>
-      <div class="pr-total">합계 ${S.cart.length}품목 ${totalPoints()}점 · ${won(totalSum())}원</div>
-      ${S.cart.some(c => c.confirm) ? '<div class="pr-note">* 표시: 간판에 손글씨로 추가된 항목 중 금액 확인이 필요한 품목</div>' : ''}
-      <div class="pr-foot">출처: 대구광역시 수성구 「대형폐기물의 품목 및 수수료기준」 게시 간판</div></div>`;
-    $('#printArea').innerHTML = html;
-    window.print();
   }
 
   /* ───────────────────────── 7. 전체 기준표 ───────────────────────── */
@@ -687,7 +673,6 @@
       pushRecord(snapshot());
       renderTab3(); toast('내역을 저장했어요');
     });
-    $('#printBtn').addEventListener('click', printCurrent);
     $('#savedList').addEventListener('click', async e => {
       const load = e.target.closest('[data-svload]');
       if (load) {

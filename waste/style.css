@@ -167,9 +167,7 @@ button{cursor:pointer}
 .add-row .field{height:42px;font-size:12.5px;border-radius:12px;padding:0 10px}
 .btn-tonal{height:44px;border:1px solid #EFE3E6;border-radius:13px;background:#FBF3F4;color:#7A2438;font-weight:800;font-size:13px;letter-spacing:-.01em;padding:0 12px}
 .btn-tonal:active{transform:translateY(1px)}
-.btn-tonal:disabled,.btn-outline:disabled{opacity:.45}
-.btn-outline{height:44px;border:1px solid #E4DCD7;border-radius:13px;background:#fff;color:#5C1628;font-weight:800;font-size:13px;letter-spacing:-.01em;padding:0 12px;box-shadow:0 1px 3px rgba(60,40,36,.05)}
-.btn-outline:active{transform:translateY(1px)}
+.btn-tonal:disabled{opacity:.45}
 .btn-small{height:34px;padding:0 10px;border:1px solid #E4DCD7;border-radius:11px;background:#fff;color:#5C1628;font-weight:800;font-size:11.5px;letter-spacing:-.01em;white-space:nowrap;box-shadow:0 1px 3px rgba(60,40,36,.05)}
 .btn-small:active{transform:translateY(1px)}
 .btn-small--danger{color:#A3262E;border-color:rgba(163,38,46,.25)}
@@ -208,7 +206,7 @@ button{cursor:pointer}
 .tr-price{flex:none;font-size:12.5px;font-weight:800;color:#5C1628;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 /* ───────── 내역/저장 ───────── */
-.p3-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+.p3-actions{display:grid;grid-template-columns:1fr;gap:7px;margin-top:10px}
 .rcpt{display:flex;flex-direction:column}
 .rcpt-line{display:flex;align-items:baseline;gap:6px;padding:7px 0;border-bottom:1px dashed #EFE7E3;font-size:12px}
 .rc-n{flex:none;width:16px;font-weight:800;color:var(--muted);font-size:10.5px}
@@ -279,18 +277,3 @@ button{cursor:pointer}
   .add-row{grid-template-columns:1fr 96px}
 }
 
-/* ───────── 인쇄용 ───────── */
-#printArea{display:none}
-@media print{
-  body{background:#fff}
-  .app,.toast{display:none !important}
-  #printArea{display:block;padding:18px;color:#000;font-family:var(--font);font-size:13px}
-  .pr-wrap h1{font-size:20px;margin:0 0 4px;letter-spacing:-.03em}
-  .pr-date{font-size:11px;color:#555;margin-bottom:14px}
-  .pr-table{width:100%;border-collapse:collapse;margin-bottom:12px}
-  .pr-table th,.pr-table td{border:1px solid #bbb;padding:6px 8px;text-align:left;font-size:12px}
-  .pr-table th{background:#f3eded}
-  .pr-table td:nth-child(3),.pr-table td:nth-child(4),.pr-table td:nth-child(5),.pr-table th:nth-child(3),.pr-table th:nth-child(4),.pr-table th:nth-child(5){text-align:right;white-space:nowrap}
-  .pr-total{font-size:16px;font-weight:900;text-align:right;margin-bottom:10px}
-  .pr-note,.pr-foot{font-size:10.5px;color:#555;line-height:1.5}
-}

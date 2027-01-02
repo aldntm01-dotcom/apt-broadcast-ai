@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="manifest" href="./manifest.json">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=20270102c">
 </head>
 <body>
 <div class="app" id="app">
@@ -103,7 +103,6 @@
         <div id="p3Now"></div>
         <div class="p3-actions">
           <button class="btn-tonal" id="saveBtn" type="button">이 내역 저장</button>
-          <button class="btn-outline" id="printBtn" type="button">인쇄용 정리</button>
         </div>
       </div>
       <div class="card glass">
@@ -112,8 +111,7 @@
       </div>
       <div class="card glass src-card">
         <div class="card-title"><h2>자료 출처</h2></div>
-        <p class="src-line">대구광역시 수성구 「대형폐기물의 품목 및 수수료기준」 게시 간판을 2027년 1월 2일 촬영해 옮겼어요.</p>
-        <p class="src-line">인쇄 <b>62품목·114규격</b> + 간판 손글씨·스티커 <b>10품목·12규격</b>. 손글씨 항목에는 <span class="badge-add">추가</span> 표시가 붙어요. 손글씨 3건(전동킥보드 3,000원 · 온수매트 싱글 3,000원/싱글 이상 4,000원 · 대리석 상판 4,000원)은 2027년 1월 2일 확정한 금액이에요. 실제 배출 전 수성구청 기준을 한 번 더 확인해 주세요.</p>
+        <p class="src-line">대구광역시 수성구 대형폐기물의 품목 및 수수료기준</p>
       </div>
     </section>
 
@@ -135,9 +133,8 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<div id="printArea" aria-hidden="true"></div>
 
-<script src="./data.js?v=20270102b"></script>
-<script src="./app.js?v=20270102b"></script>
+<script src="./data.js?v=20270102c"></script>
+<script src="./app.js?v=20270102c"></script>
 </body>
 </html>
