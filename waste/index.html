@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="description" content="대구 수성구 대형폐기물 수수료 계산기 — 버릴 품목 이름이나 길이·무게·용량을 넣으면 규격에 맞는 수수료를 알려 주고, 담은 품목의 합계를 한눈에 계산합니다.">
+<meta name="color-scheme" content="light">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#FAF8F6">
+<title>수성구 폐기물 — 대형폐기물 수수료 계산기</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="수성구 폐기물">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="manifest" href="./manifest.json">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ───────── 헤더 ───────── -->
+  <header class="hdr">
+    <div class="hdr-in">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="bm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7A2438"/><stop offset="1" stop-color="#5C1628"/></linearGradient></defs><rect width="40" height="40" rx="12" fill="url(#bm)"/><rect x="11" y="12" width="18" height="2.4" rx="1.2" fill="#fff"/><path d="M16.6 10.4h6.8" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M13.4 16h13.2l-1.2 12.2a1.8 1.8 0 0 1-1.8 1.6h-7.2a1.8 1.8 0 0 1-1.8-1.6L13.4 16z" fill="#fff"/><path d="M17.3 19.2v7.2M20 19.2v7.2M22.7 19.2v7.2" stroke="#7A2438" stroke-width="1.3" stroke-linecap="round"/></svg>
+      </div>
+      <div class="brand">
+        <h1>수성구 <span class="brand-accent">폐기물</span></h1>
+        <p>대형폐기물 수수료 계산기</p>
+      </div>
+      <span class="pill-badge">수성구 기준</span>
+    </div>
+  </header>
+
+  <!-- ───────── 3단 탭 ───────── -->
+  <div class="tabs-wrap">
+    <div class="tabs" role="tablist" aria-label="화면 선택">
+      <button class="tab is-on" type="button" data-tab="1" role="tab" aria-selected="true"><span class="n">1</span>계산하기</button>
+      <button class="tab" type="button" data-tab="2" role="tab" aria-selected="false"><span class="n">2</span>전체 기준표</button>
+      <button class="tab" type="button" data-tab="3" role="tab" aria-selected="false"><span class="n">3</span>내역/저장</button>
+    </div>
+  </div>
+
+  <main class="main">
+
+    <!-- ═════════ 1. 계산하기 ═════════ -->
+    <section id="panel1" class="panel">
+      <div class="card glass">
+        <div class="card-title"><h2>품목·규격으로 찾기</h2><span class="code-pill">검색</span></div>
+        <div class="search-wrap">
+          <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 16l4.2 4.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+          <input id="q" class="field search-field" type="search" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="예) 거울 75 105 · TV 50인치" aria-label="품목 이름이나 길이·무게 입력">
+          <button id="qClear" class="clear-x" type="button" aria-label="검색어 지우기" hidden>✕</button>
+        </div>
+        <div class="chips-block">
+          <span class="chips-label">자주 찾는</span>
+          <div class="chips-row" id="quickChips"></div>
+        </div>
+        <p class="search-tip">이름만 넣어도 되고, <b>길이·무게·용량</b>을 같이 넣으면 규격에 맞는 금액을 바로 찾아 드려요.</p>
+      </div>
+
+      <div id="results" class="stack"></div>
+
+      <div class="card glass" id="cartCard">
+        <div class="card-title"><h2>담은 목록</h2><span class="count-pill" id="cartCountPill">0</span></div>
+        <div class="cart-legend" id="cartLegend" hidden><span>품목·규격</span><span>단가</span><span>수량</span><span>소계</span></div>
+        <div id="cartList" class="cart-list"></div>
+        <div class="cart-empty" id="cartEmpty">
+          <div class="ce-ico">🧾</div>
+          <p>아직 담은 품목이 없어요.<br>위에서 버릴 물건을 찾아 <b>담기</b>를 눌러 주세요.</p>
+        </div>
+        <button class="add-toggle" id="addToggle" type="button" aria-expanded="false">＋ 직접 추가</button>
+        <div class="add-form" id="addForm" hidden>
+          <div class="add-row">
+            <input id="addName" class="field" type="text" placeholder="품목 이름 (예: 선풍기 날개)" aria-label="직접 추가할 품목 이름">
+            <input id="addPrice" class="field" type="number" inputmode="numeric" min="0" step="100" placeholder="금액(원)" aria-label="직접 추가할 품목 금액">
+          </div>
+          <button id="addBtn" class="btn-tonal" type="button">목록에 추가</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═════════ 2. 전체 기준표 ═════════ -->
+    <section id="panel2" class="panel" hidden>
+      <div class="card glass">
+        <div class="card-title"><h2>전체 기준표</h2><span class="cnt" id="tableCount">72품목</span></div>
+        <div class="seg2" role="tablist" aria-label="보기 방식">
+          <button class="seg2-btn is-on" type="button" data-mode="abc">가나다순</button>
+          <button class="seg2-btn" type="button" data-mode="cat">분류별</button>
+        </div>
+        <div class="chips-row cat-chips" id="catChips"></div>
+        <p class="tbl-guide">항목을 누르면 <b>담은 목록</b>에 들어갑니다. <span class="badge-add">추가</span> 표시는 간판에 손글씨·스티커로 덧붙인 품목이에요.</p>
+      </div>
+      <div id="tableList" class="stack"></div>
+    </section>
+
+    <!-- ═════════ 3. 내역/저장 ═════════ -->
+    <section id="panel3" class="panel" hidden>
+      <div class="card glass">
+        <div class="card-title"><h2>지금 내역</h2><span class="cnt" id="p3NowCount">0품목</span></div>
+        <div id="p3Now"></div>
+        <div class="p3-actions">
+          <button class="btn-tonal" id="saveBtn" type="button">이 내역 저장</button>
+          <button class="btn-outline" id="printBtn" type="button">인쇄용 정리</button>
+        </div>
+      </div>
+      <div class="card glass">
+        <div class="card-title"><h2>저장한 내역</h2><span class="cnt" id="savedCount">0건</span></div>
+        <div id="savedList"></div>
+      </div>
+      <div class="card glass src-card">
+        <div class="card-title"><h2>자료 출처</h2></div>
+        <p class="src-line">대구광역시 수성구 「대형폐기물의 품목 및 수수료기준」 게시 간판을 2027년 1월 2일 촬영해 옮겼어요.</p>
+        <p class="src-line">인쇄 <b>62품목·114규격</b> + 간판 손글씨·스티커 <b>10품목·12규격</b>. 손글씨 항목에는 <span class="badge-add">추가</span>, 금액 판독이 불확실한 항목에는 <span class="badge-confirm">확인 필요</span> 표시가 붙어요. 실제 배출 전 수성구청 기준을 한 번 더 확인해 주세요.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ───────── 하단 고정 합산 바 ───────── -->
+  <div class="bottombar" id="bottomBar">
+    <div class="bb-in">
+      <div class="bb-sum">
+        <div class="bb-count" id="bbCount">총 0품목 (0점)</div>
+        <div class="bb-total" id="bbTotal">0원</div>
+      </div>
+      <div class="bb-btns">
+        <button class="bb-btn bb-btn-copy" id="copyBtn" type="button">내역 복사</button>
+        <button class="bb-btn bb-btn-reset" id="resetBtn" type="button">초기화</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="printArea" aria-hidden="true"></div>
+
+<script src="./data.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
